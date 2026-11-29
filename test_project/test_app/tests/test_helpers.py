@@ -6,6 +6,7 @@ from django.test import TestCase
 from mapentity.helpers import (
     capture_map_image,
     capture_url,
+    convertit_mimetype,
     convertit_url,
     download_content,
     user_has_perm,
@@ -76,6 +77,12 @@ class MapEntityConvertHelpersTest(TestCase):
     def test_convert_url_from_is_escaped(self):
         url = convertit_url("", from_type="application/#bb")
         self.assertIn("from=application/%23bb", url)
+
+    def test_convertit_mimetype(self):
+        self.assertEqual(convertit_mimetype(), "application/pdf")
+        self.assertEqual(convertit_mimetype("image/png"), "image/png")
+        self.assertEqual(convertit_mimetype("doc"), "application/msword")
+        self.assertEqual(convertit_mimetype(".pdf"), "application/pdf")
 
 
 class UserHasPermTest(TestCase):
