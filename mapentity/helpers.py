@@ -186,7 +186,13 @@ def capture_map_image(
     # Run head-less capture (takes time)
     auth_token = TokenManager.generate_token()
     url += f"?lang={get_language()}&auth_token={auth_token}&context={quote(serialized)}"
-    map_image = capture_image(url, selector=".map-panel", waitfor=waitfor)
+    map_image = capture_image(
+        url,
+        width=max(1400, int(mapsize["width"]) + 100),
+        height=max(900, int(mapsize["height"]) + 100),
+        selector=".map-panel",
+        waitfor=waitfor,
+    )
     if default_storage.exists(destination):
         default_storage.delete(destination)
     default_storage.save(destination, ContentFile(map_image))

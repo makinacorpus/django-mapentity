@@ -309,6 +309,31 @@ class MapEntityDetailContextTest(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.context.get("mapwidth"), 800)
         self.assertEqual(response.context.get("mapheight"), 600)
+        self.assertContains(
+            response,
+            'class="map-panel detail" style="width: 800px; height: 600px; min-width: 800px; max-width: 800px; flex: 0 0 800px;"',
+        )
+
+    def test_detail_without_context_param_mapsize_keeps_bootstrap_classes(self):
+        self.client.force_login(self.user)
+        response = self.client.get(f"/road/{self.road.pk}/")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'class="map-panel detail col-12 col-lg-5"')
+
+    def test_show_toolbar_disabled_with_auth_token(self):
+        from django.test import RequestFactory
+        from test_project.settings import show_toolbar
+
+        rf = RequestFactory()
+        request_with_token = rf.get("/road/1/?auth_token=secret")
+        self.assertFalse(show_toolbar(request_with_token))
+
+        request_without_token = rf.get("/road/1/")
+        with patch(
+            "debug_toolbar.middleware.show_toolbar", return_value=True
+        ) as mock_default:
+            self.assertTrue(show_toolbar(request_without_token))
+            mock_default.assert_called_once_with(request_without_token)
 
 
 class ModelLatestUpdatedTest(TestCase):
@@ -365,6 +390,19 @@ class ModelPrepareMapImageTest(TestCase):
         finally:
             if default_storage.exists(path):
                 default_storage.delete(path)
+
+    @patch("mapentity.models.capture_map_image")
+    def test_prepare_map_image_passes_aspect(self, mock_capture):
+        obj = DummyModel.objects.create(
+            name="AspectTest", geom=Point(700000, 6600000, srid=2154)
+        )
+        self.assertEqual(obj.get_map_image_aspect(), 1.0)
+        path = obj.get_map_image_path()
+        if default_storage.exists(path):
+            default_storage.delete(path)
+        result = obj.prepare_map_image("http://localhost")
+        self.assertTrue(result)
+        self.assertEqual(mock_capture.call_args[1]["aspect"], 1.0)
 
 
 class ModelGetMapImageExtentTest(TestCase):

@@ -29,9 +29,39 @@ class MapEntityCaptureHelpersTest(TestCase):
     @mock.patch("mapentity.helpers.capture_image")
     def test_capture_url_has_auth_token(self, mocked_capture):
         mocked_capture.return_value = b"*"
-        capture_map_image("", default_storage.get_available_name("test.png"))
+        dest = default_storage.get_available_name("test.png")
+        capture_map_image("", dest)
         url = mocked_capture.call_args[0][0]
         self.assertIn("auth_token", url)
+        self.assertEqual(mocked_capture.call_args[1]["width"], 1400)
+        self.assertEqual(mocked_capture.call_args[1]["height"], 900)
+        if default_storage.exists(dest):
+            default_storage.delete(dest)
+
+    @mock.patch("mapentity.helpers.capture_image")
+    def test_capture_map_image_aspect_printcontext_and_overwrite(self, mocked_capture):
+        mocked_capture.return_value = b"img"
+        dest = default_storage.get_available_name("test_aspect.png")
+        try:
+            capture_map_image(
+                "http://localhost/trek/1/",
+                dest,
+                size=1500,
+                aspect=0.5,
+                printcontext={"maplayers": ["layer1"]},
+            )
+            url = mocked_capture.call_args[0][0]
+            self.assertIn("layer1", url)
+            self.assertEqual(mocked_capture.call_args[1]["width"], 1400)
+            self.assertEqual(mocked_capture.call_args[1]["height"], 1600)
+            # Call a second time to cover overwriting an existing destination file
+            capture_map_image("http://localhost/trek/1/", dest, size=1500, aspect=1.0)
+            self.assertEqual(mocked_capture.call_args[1]["width"], 1600)
+            self.assertEqual(mocked_capture.call_args[1]["height"], 1600)
+            self.assertTrue(default_storage.exists(dest))
+        finally:
+            if default_storage.exists(dest):
+                default_storage.delete(dest)
 
     def test_capture_url_with_no_params(self):
         url = capture_url("http://geotrek.fr")

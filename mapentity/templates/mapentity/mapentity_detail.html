@@ -179,7 +179,7 @@
 
 <div class="splitter"></div>
 
-<div class="map-panel detail col-12 col-lg-5" {% if mapwidth and mapheight %}style="width: {{ mapwidth }}px; height: {{ mapheight }}px;" {% endif %}>
+<div class="map-panel detail{% if not mapwidth or not mapheight %} col-12 col-lg-5{% endif %}" {% if mapwidth and mapheight %}style="width: {{ mapwidth }}px; height: {{ mapheight }}px; min-width: {{ mapwidth }}px; max-width: {{ mapwidth }}px; flex: 0 0 {{ mapwidth }}px;" {% endif %}>
     {% block mappanel %}
     {% if object.get_geom %}
     {% include "mapentity/mapgeometry_fragment.html" with mapname="detailmap" %}
