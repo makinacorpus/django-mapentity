@@ -4,7 +4,7 @@ from unittest import mock
 from django.conf import settings
 from django.core.cache import caches
 from django.core.exceptions import PermissionDenied
-from django.test import RequestFactory, TestCase
+from django.test import RequestFactory, SimpleTestCase
 from django.urls import reverse
 from rest_framework.response import Response
 
@@ -17,7 +17,7 @@ from mapentity.registry import app_settings
 from mapentity.settings import app_settings as mapentity_settings
 
 
-class ViewPermissionRequiredTestCase(TestCase):
+class ViewPermissionRequiredTestCase(SimpleTestCase):
     def setUp(self):
         # Fake request and its positional and keywords arguments.
         self.request = RequestFactory().get("/toto/")
@@ -65,10 +65,15 @@ class ViewPermissionRequiredTestCase(TestCase):
 
     def test_anonymous_may_be_authorized_from_settings(self):
         type(self.request.user).is_authenticated = mock.PropertyMock(return_value=False)
+        type(self.request.user).is_anonymous = mock.PropertyMock(return_value=True)
+        self.request.user.has_perm.return_value = False
         self.mocked_view.get_view_perm.return_value = "view-perm"
-        app_settings["ANONYMOUS_VIEWS_PERMS"] = ("view-perm",)
-        response = self.run_decorated_view()
-        self.assertNotEqual(response.status_code, 200)
+        with mock.patch.dict(app_settings, {"ANONYMOUS_VIEWS_PERMS": ("view-perm",)}):
+            response = self.run_decorated_view()
+        self.mocked_view.assert_called_once_with(
+            self.mocked_view, self.request, *self.request_args, **self.request_kwargs
+        )
+        self.assertEqual(response, self.mocked_view.return_value)
 
     def test_a_message_is_show_when_user_is_redirected(self):
         self.request.user.has_perm.return_value = False
@@ -89,7 +94,7 @@ class ViewPermissionRequiredTestCase(TestCase):
         self.assertTrue(dummylist_url in response["Location"])
 
 
-class MVTEtagAndCacheTestCase(TestCase):
+class MVTEtagAndCacheTestCase(SimpleTestCase):
     def setUp(self):
         self.factory = RequestFactory()
         caches[mapentity_settings["GEOJSON_LAYERS_CACHE_BACKEND"]].clear()

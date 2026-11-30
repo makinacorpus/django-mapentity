@@ -1,3 +1,4 @@
+const fs = require('fs')
 const { defineConfig } = require('cypress')
 
 module.exports = defineConfig({
@@ -8,11 +9,16 @@ module.exports = defineConfig({
     viewportWidth: 1280,
     viewportHeight: 720,
     video: true,
-    videoCompression: false,
+    videoCompression: 32,
     screenshotOnRunFailure: true,
     chromeWebSecurity: false,
     defaultCommandTimeout: 10000,
     setupNodeEvents(on, config) {
+      on('after:spec', (spec, results) => {
+        if (results && results.video && results.stats.failures === 0) {
+          fs.rmSync(results.video, { force: true })
+        }
+      })
       on('before:browser:launch', (browser = {}, launchOptions) => {
         if (browser.family === 'chromium' && browser.name !== 'electron') {
           // Enable WebGL for MapLibre GL JS

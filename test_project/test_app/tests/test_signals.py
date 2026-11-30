@@ -1,6 +1,6 @@
 from unittest import mock
 
-from django.test import TestCase, override_settings
+from django.test import SimpleTestCase, override_settings
 
 from mapentity.signals import migrate_tiles
 
@@ -43,7 +43,7 @@ class MockBaseLayerTile:
 
 
 @mock.patch("mapentity.signals.logger")
-class MigrateTilesTestCase(TestCase):
+class MigrateTilesTestCase(SimpleTestCase):
     def _make_sender(self, base_layer_exists=False):
         bl = MockBaseLayer()
         bl.objects._exists = base_layer_exists

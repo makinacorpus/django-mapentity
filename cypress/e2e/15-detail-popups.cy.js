@@ -55,13 +55,11 @@ describe('Detail Page - Popup and Tooltip behavior for current object', () => {
         cy.get('body').should('have.attr', 'data-pk', entityId);
 
         // Wait for map to be fully loaded
-        cy.wait(2000);
+        cy.waitForMapReady();
 
         // Click on the map where the current object feature should be rendered
         cy.get('.maplibregl-canvas').click(400, 300, {force: true});
 
-        // Wait a bit for any popup to potentially appear
-        cy.wait(1000);
 
         // No click popup should appear for the current object
         cy.get('.maplibregl-popup:not(.custom-popup)').should('not.exist');
@@ -76,7 +74,7 @@ describe('Detail Page - Popup and Tooltip behavior for current object', () => {
         cy.get('body').should('have.attr', 'data-pk', entityId);
 
         // Wait for map to be fully loaded
-        cy.wait(2000);
+        cy.waitForMapReady();
 
         // Hover over the map where the current object feature should be
         cy.get('.maplibregl-canvas').trigger('mousemove', {
@@ -85,8 +83,6 @@ describe('Detail Page - Popup and Tooltip behavior for current object', () => {
             force: true
         });
 
-        // Wait a bit for any tooltip to potentially appear
-        cy.wait(1000);
 
         // No tooltip should appear for the current object
         cy.get('.maplibregl-popup.custom-popup').should('not.exist');
@@ -179,7 +175,7 @@ describe('Detail Page - Popup and Tooltip for other objects', () => {
         cy.get('body').should('have.attr', 'data-pk', entity1Id);
 
         // Wait for map and all layers to load
-        cy.wait(3000);
+        cy.waitForMapReady();
 
         // Click on the map where entity2 might be rendered
         // Since entity2 was created at a different position, clicking there should show a popup
@@ -203,7 +199,7 @@ describe('Detail Page - Popup and Tooltip for other objects', () => {
         cy.get('body').should('have.attr', 'data-pk', entity1Id);
 
         // Wait for map and all layers to load
-        cy.wait(3000);
+        cy.waitForMapReady();
 
         // Hover over the map where entity2 might be rendered
         cy.get('.maplibregl-canvas').trigger('mousemove', {
@@ -301,12 +297,11 @@ describe('Detail Page - LineString popup behavior', () => {
         cy.get('.maplibre-map, [id*="map"]', {timeout: 15000}).should('exist');
         cy.get('body').should('have.attr', 'data-pk', entity1Id);
 
-        cy.wait(2000);
+        cy.waitForMapReady();
 
         // Click on the map where the current line feature should be
         cy.get('.maplibregl-canvas').click(200, 200, {force: true});
 
-        cy.wait(1000);
 
         // No popup should appear for the current object
         cy.get('.maplibregl-popup:not(.custom-popup)').should('not.exist');
@@ -318,7 +313,7 @@ describe('Detail Page - LineString popup behavior', () => {
         cy.get('.maplibre-map, [id*="map"]', {timeout: 15000}).should('exist');
         cy.get('body').should('have.attr', 'data-pk', entity1Id);
 
-        cy.wait(2000);
+        cy.waitForMapReady();
 
         cy.get('.maplibregl-canvas').trigger('mousemove', {
             clientX: 200,
@@ -326,7 +321,6 @@ describe('Detail Page - LineString popup behavior', () => {
             force: true
         });
 
-        cy.wait(1000);
 
         cy.get('.maplibregl-popup.custom-popup').should('not.exist');
     });
@@ -339,7 +333,7 @@ describe('Detail Page - LineString popup behavior', () => {
         cy.get('body').should('have.attr', 'data-pk', entity1Id);
 
         // Wait for map and all layers to load
-        cy.wait(3000);
+        cy.waitForMapReady();
 
         // Click on the map where entity2 might be rendered
         cy.get('.maplibregl-canvas').click(450, 350, {force: true});
@@ -360,7 +354,7 @@ describe('Detail Page - LineString popup behavior', () => {
         cy.get('body').should('have.attr', 'data-pk', entity1Id);
 
         // Wait for map and all layers to load
-        cy.wait(3000);
+        cy.waitForMapReady();
 
         // Hover over the map where entity2 might be rendered
         cy.get('.maplibregl-canvas').trigger('mousemove', {
@@ -458,11 +452,10 @@ describe('Detail Page - Polygon popup behavior', () => {
         cy.get('.maplibre-map, [id*="map"]', {timeout: 15000}).should('exist');
         cy.get('body').should('have.attr', 'data-pk', entity1Id);
 
-        cy.wait(2000);
+        cy.waitForMapReady();
 
         cy.get('.maplibregl-canvas').click(150, 150, {force: true});
 
-        cy.wait(1000);
 
         cy.get('.maplibregl-popup').should('not.exist');
     });
@@ -473,7 +466,7 @@ describe('Detail Page - Polygon popup behavior', () => {
         cy.get('.maplibre-map, [id*="map"]', {timeout: 15000}).should('exist');
         cy.get('body').should('have.attr', 'data-pk', entity1Id);
 
-        cy.wait(2000);
+        cy.waitForMapReady();
 
         cy.get('.maplibregl-canvas').trigger('mousemove', {
             clientX: 150,
@@ -481,7 +474,6 @@ describe('Detail Page - Polygon popup behavior', () => {
             force: true
         });
 
-        cy.wait(1000);
 
         cy.get('.maplibregl-popup.custom-popup').should('not.exist');
     });
@@ -494,7 +486,7 @@ describe('Detail Page - Polygon popup behavior', () => {
         cy.get('body').should('have.attr', 'data-pk', entity1Id);
 
         // Wait for map and all layers to load
-        cy.wait(3000);
+        cy.waitForMapReady();
 
         // Click on the map where entity2 might be rendered
         cy.get('.maplibregl-canvas').click(450, 350, {force: true});
@@ -515,7 +507,7 @@ describe('Detail Page - Polygon popup behavior', () => {
         cy.get('body').should('have.attr', 'data-pk', entity1Id);
 
         // Wait for map and all layers to load
-        cy.wait(3000);
+        cy.waitForMapReady();
 
         // Hover over the map where entity2 might be rendered
         cy.get('.maplibregl-canvas').trigger('mousemove', {

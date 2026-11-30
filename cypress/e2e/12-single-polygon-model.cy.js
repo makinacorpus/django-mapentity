@@ -61,9 +61,7 @@ describe('SinglePolygonModel - Polygon geometry', () => {
         cy.get('.maplibregl-canvas').click(200, 200, {force: true});
         cy.get('.maplibregl-marker').eq(1).click({force: true});
         cy.assertGeomanFeaturesCount(1);
-        // Wait for draw mode to be fully disabled (disableDraw has a 50ms setTimeout)
-        // eslint-disable-next-line cypress/no-unnecessary-waiting
-        cy.wait(1000);
+        cy.waitForDrawDisabled('polygon');
         // Attempt to draw second polygon
         cy.get('#id_geom_draw_polygon').click();
         cy.get('.maplibregl-canvas').click(100, 100);

@@ -332,19 +332,21 @@ describe('Map Context - Base layer, overlays and current object layer', () => {
     describe('Detail view', () => {
         let entityId
 
-        beforeEach(() => {
-            cy.intercept('/mapbox/mapbox-baselayers/').as('baselayers')
+        before(() => {
             cy.login()
             cy.mockTiles()
-            cy.clearLocalStorage()
-            // Get an entity ID
             cy.visit('/dummymodel/list/')
             cy.get('table tbody tr', {timeout: 10000}).first().find('a').first().invoke('attr', 'href').then((href) => {
                 const match = href.match(/\/dummymodel\/(\d+)\//)
-                if (match) {
-                    entityId = match[1]
-                }
+                expect(match, 'entity detail href').to.not.be.null
+                entityId = match[1]
             })
+        })
+
+        beforeEach(() => {
+            cy.intercept('/mapbox/mapbox-baselayers/').as('baselayers')
+            cy.login()
+            cy.clearLocalStorage()
         })
 
         it('should have the first base layer selected and Objects layer checked by default', () => {

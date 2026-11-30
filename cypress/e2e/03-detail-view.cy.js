@@ -1,19 +1,21 @@
 describe('DummyModel Detail View', () => {
     let entityId
 
-    beforeEach(() => {
+    before(() => {
         cy.login()
         cy.mockTiles()
 
-        // Get an entity ID from the list to ensure we're accessing an existing entity
+        // Get an entity ID once for all read-only detail tests
         cy.visit('/dummymodel/list/')
         cy.get('table tbody tr', {timeout: 10000}).first().find('a').first().invoke('attr', 'href').then((href) => {
             const match = href.match(/\/dummymodel\/(\d+)\//)
-            if (match) {
-                entityId = match[1]
-                cy.log(`Using entity ID: ${entityId}`)
-            }
+            expect(match, 'entity detail href').to.not.be.null
+            entityId = match[1]
         })
+    })
+
+    beforeEach(() => {
+        cy.login()
     })
 
     it('should display detail page', () => {

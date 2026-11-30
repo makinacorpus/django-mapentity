@@ -1,4 +1,5 @@
 import os
+import shutil
 from io import StringIO
 
 from django.conf import settings
@@ -21,64 +22,83 @@ from test_project.test_app.models import (
 
 
 class CommonShapefileSerializerMixin:
-    def getShapefileLayers(self):
-        shapefiles = self.serializer.path_directory
+    def getShapefileLayers(self, serializer=None):
+        target = serializer or self.serializer
+        shapefiles = target.path_directory
         shapefiles = [
             shapefile for shapefile in os.listdir(shapefiles) if shapefile[-3:] == "shp"
         ]
         layers = {
-            s: gdal.DataSource(os.path.join(self.serializer.path_directory, s))[0]
+            s: gdal.DataSource(os.path.join(target.path_directory, s))[0]
             for s in shapefiles
         }
         return layers
 
 
 class MushroomShapefileSerializerTest(CommonShapefileSerializerMixin, TestCase):
-    def setUp(self):
-        self.point1 = MushroomSpot.objects.create(
+    @classmethod
+    def setUpTestData(cls):
+        cls.point1 = MushroomSpot.objects.create(
             serialized=f"SRID={settings.SRID};POINT(0 0)"
         )
-        self.point1.tags.add(Tag.objects.create(label="Tag1"))
-        self.point1.tags.add(Tag.objects.create(label="Tag2"))
-        self.line1 = MushroomSpot.objects.create(
+        cls.point1.tags.add(Tag.objects.create(label="Tag1"))
+        cls.point1.tags.add(Tag.objects.create(label="Tag2"))
+        cls.line1 = MushroomSpot.objects.create(
             serialized=f"SRID={settings.SRID};LINESTRING(0 0, 10 0)"
         )
-        self.multipoint = MushroomSpot.objects.create(
+        cls.multipoint = MushroomSpot.objects.create(
             serialized=f"SRID={settings.SRID};MULTIPOINT((1 1), (2 2))"
         )
-        self.multiline = MushroomSpot.objects.create(
+        cls.multiline = MushroomSpot.objects.create(
             serialized=f"SRID={settings.SRID};MULTILINESTRING((1 1, 2 2), (3 3, 4 4))"
         )
-        self.polygon = MushroomSpot.objects.create(
+        cls.polygon = MushroomSpot.objects.create(
             serialized=f"SRID={settings.SRID};POLYGON((1 1, 2 2, 1 2, 1 1))"
         )
-        self.multipolygon = MushroomSpot.objects.create(
+        cls.multipolygon = MushroomSpot.objects.create(
             serialized=f"SRID={settings.SRID};MULTIPOLYGON(((1 1, 2 2, 1 2, 1 1)))"
         )
-        self.geometrycollection = MushroomSpot.objects.create(
+        cls.geometrycollection = MushroomSpot.objects.create(
             serialized=f"SRID={settings.SRID};GEOMETRYCOLLECTION(POINT(0 0), POLYGON((1 1, 2 2, 1 2, 1 1)))"
         )
+
+        cls._had_geomfield = hasattr(MushroomSpot, "geomfield")
+        cls._orig_geomfield = getattr(MushroomSpot, "geomfield", None)
         MushroomSpot.geomfield = GeometryField(name="geom", srid=settings.SRID)
 
-        self.serializer = ZipShapeSerializer()
+        cls.serializer = ZipShapeSerializer()
         response = HttpResponse()
-        self.serializer.serialize(
+        cls.serializer.serialize(
             MushroomSpot.objects.all(),
             stream=response,
             fields=["id", "name", "number", "size", "boolean", "tags"],
             delete=False,
         )
+
+    @classmethod
+    def tearDownClass(cls):
+        if hasattr(cls, "serializer") and getattr(
+            cls.serializer, "path_directory", None
+        ):
+            shutil.rmtree(cls.serializer.path_directory, ignore_errors=True)
+        if getattr(cls, "_had_geomfield", False):
+            MushroomSpot.geomfield = cls._orig_geomfield
+        elif hasattr(MushroomSpot, "geomfield"):
+            delattr(MushroomSpot, "geomfield")
+        super().tearDownClass()
 
     def test_serializer_no_geom(self):
         response = HttpResponse()
         MushroomSpot.objects.create()
-        self.serializer.serialize(
+        serializer = ZipShapeSerializer()
+        serializer.serialize(
             MushroomSpot.objects.all(),
             stream=response,
             fields=["id", "name", "number", "size", "boolean", "tags"],
             delete=False,
         )
-        layers = self.getShapefileLayers()
+        self.addCleanup(shutil.rmtree, serializer.path_directory, ignore_errors=True)
+        layers = self.getShapefileLayers(serializer)
         self.assertEqual(len(layers["Point.shp"]), 1)
         self.assertEqual(len(layers["LineString.shp"]), 1)
         self.assertEqual(len(layers["Polygon.shp"]), 1)
@@ -164,10 +184,13 @@ class NoGeomShapefileSerializerTest(CommonShapefileSerializerMixin, TestCase):
 
 
 class CSVSerializerTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.point = MushroomSpot.objects.create()
+        cls.point.tags.add(Tag.objects.create(label="Tag1"))
+        cls.point.tags.add(Tag.objects.create(label="Tag2"))
+
     def setUp(self):
-        self.point = MushroomSpot.objects.create()
-        self.point.tags.add(Tag.objects.create(label="Tag1"))
-        self.point.tags.add(Tag.objects.create(label="Tag2"))
         self.serializer = CSVSerializer()
         self.stream = StringIO()
 
@@ -207,105 +230,71 @@ class CSVSerializerTests(TestCase):
             )
 
 
+class DummyDatatableSerializer(MapentityDatatableSerializer):
+    class Meta:
+        model = DummyModel
+        fields = ["id", "name", "tags"]
+
+
+class ManikinDatatableSerializer(MapentityDatatableSerializer):
+    class Meta:
+        model = ManikinModel
+        fields = ["id", "dummy"]
+
+
 class DatatableSerializerTests(TestCase):
     """Test MapentityDatatableSerializer for related field handling"""
 
-    def setUp(self):
-        # Create test data
-        self.tag1 = Tag.objects.create(label="Tag1")
-        self.tag2 = Tag.objects.create(label="Tag2")
-        self.tag3 = Tag.objects.create(label="Tag3")
+    @classmethod
+    def setUpTestData(cls):
+        cls.tag1 = Tag.objects.create(label="Tag1")
+        cls.tag2 = Tag.objects.create(label="Tag2")
+        cls.tag3 = Tag.objects.create(label="Tag3")
 
-        self.dummy1 = DummyModel.objects.create(name="Dummy1")
-        self.dummy1.tags.add(self.tag1, self.tag2)
+        cls.dummy1 = DummyModel.objects.create(name="Dummy1")
+        cls.dummy1.tags.add(cls.tag1, cls.tag2)
 
-        self.dummy2 = DummyModel.objects.create(name="Dummy2")
-        self.dummy2.tags.add(self.tag3)
+        cls.dummy2 = DummyModel.objects.create(name="Dummy2")
+        cls.dummy2.tags.add(cls.tag3)
 
-        self.dummy3 = DummyModel.objects.create(name="Dummy3")
+        cls.dummy3 = DummyModel.objects.create(name="Dummy3")
         # dummy3 has no tags
 
-        self.manikin1 = ManikinModel.objects.create(dummy=self.dummy1)
-        self.manikin2 = ManikinModel.objects.create(dummy=self.dummy2)
-        self.manikin3 = ManikinModel.objects.create(dummy=None)
+        cls.manikin1 = ManikinModel.objects.create(dummy=cls.dummy1)
+        cls.manikin2 = ManikinModel.objects.create(dummy=cls.dummy2)
+        cls.manikin3 = ManikinModel.objects.create(dummy=None)
 
     def test_manytomany_with_multiple_items(self):
         """Test ManyToMany field with multiple related objects"""
-
-        class DummySerializer(MapentityDatatableSerializer):
-            class Meta:
-                model = DummyModel
-                fields = ["id", "tags"]
-
-        serializer = DummySerializer(self.dummy1)
-        data = serializer.data
-
+        data = DummyDatatableSerializer(self.dummy1).data
         self.assertEqual(data["tags"], "Tag1, Tag2")
 
     def test_manytomany_with_single_item(self):
         """Test ManyToMany field with single related object"""
-
-        class DummySerializer(MapentityDatatableSerializer):
-            class Meta:
-                model = DummyModel
-                fields = ["id", "tags"]
-
-        serializer = DummySerializer(self.dummy2)
-        data = serializer.data
-
+        data = DummyDatatableSerializer(self.dummy2).data
         self.assertEqual(data["tags"], "Tag3")
 
     def test_manytomany_with_no_items(self):
         """Test ManyToMany field with no related objects"""
-
-        class DummySerializer(MapentityDatatableSerializer):
-            class Meta:
-                model = DummyModel
-                fields = ["id", "tags"]
-
-        serializer = DummySerializer(self.dummy3)
-        data = serializer.data
-
+        data = DummyDatatableSerializer(self.dummy3).data
         self.assertEqual(data["tags"], "")
 
     def test_foreignkey_with_related_object(self):
         """Test ForeignKey field displays string representation"""
-
-        class ManikinSerializer(MapentityDatatableSerializer):
-            class Meta:
-                model = ManikinModel
-                fields = ["id", "dummy"]
-
-        serializer = ManikinSerializer(self.manikin1)
-        data = serializer.data
-
+        data = ManikinDatatableSerializer(self.manikin1).data
         # Should use __str__ of dummy which returns "name (pk)"
         self.assertEqual(data["dummy"], f"Dummy1 ({self.dummy1.pk})")
 
     def test_foreignkey_with_null_value(self):
         """Test ForeignKey field with null value"""
-
-        class ManikinSerializer(MapentityDatatableSerializer):
-            class Meta:
-                model = ManikinModel
-                fields = ["id", "dummy"]
-
-        serializer = ManikinSerializer(self.manikin3)
-        data = serializer.data
-
+        data = ManikinDatatableSerializer(self.manikin3).data
         self.assertIsNone(data["dummy"])
 
     def test_manytomany_queryset_serialization(self):
         """Test serializing queryset with ManyToMany fields"""
-
-        class DummySerializer(MapentityDatatableSerializer):
-            class Meta:
-                model = DummyModel
-                fields = ["id", "name", "tags"]
-
-        serializer = DummySerializer(DummyModel.objects.all().order_by("id"), many=True)
-        data = serializer.data
-
+        data = DummyDatatableSerializer(
+            DummyModel.objects.all().order_by("id"), many=True
+        ).data
         self.assertEqual(len(data), 3)
         self.assertEqual(data[0]["tags"], "Tag1, Tag2")
         self.assertEqual(data[1]["tags"], "Tag3")
@@ -313,17 +302,9 @@ class DatatableSerializerTests(TestCase):
 
     def test_foreignkey_queryset_serialization(self):
         """Test serializing queryset with ForeignKey fields"""
-
-        class ManikinSerializer(MapentityDatatableSerializer):
-            class Meta:
-                model = ManikinModel
-                fields = ["id", "dummy"]
-
-        serializer = ManikinSerializer(
+        data = ManikinDatatableSerializer(
             ManikinModel.objects.all().order_by("id"), many=True
-        )
-        data = serializer.data
-
+        ).data
         self.assertEqual(len(data), 3)
         self.assertEqual(data[0]["dummy"], f"Dummy1 ({self.dummy1.pk})")
         self.assertEqual(data[1]["dummy"], f"Dummy2 ({self.dummy2.pk})")
@@ -333,10 +314,11 @@ class DatatableSerializerTests(TestCase):
 class CommaSeparatedRelatedFieldTests(TestCase):
     """Test CommaSeparatedRelatedField directly"""
 
-    def setUp(self):
-        self.tag1 = Tag.objects.create(label="Alpha")
-        self.tag2 = Tag.objects.create(label="Beta")
-        self.tag3 = Tag.objects.create(label="Gamma")
+    @classmethod
+    def setUpTestData(cls):
+        cls.tag1 = Tag.objects.create(label="Alpha")
+        cls.tag2 = Tag.objects.create(label="Beta")
+        cls.tag3 = Tag.objects.create(label="Gamma")
 
     def test_to_representation_multiple_items(self):
         """Test representation with multiple items"""

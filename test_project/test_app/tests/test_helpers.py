@@ -1,7 +1,7 @@
 from unittest import mock
 
 from django.core.files.storage import default_storage
-from django.test import TestCase
+from django.test import SimpleTestCase
 
 from mapentity.helpers import (
     capture_map_image,
@@ -14,13 +14,11 @@ from mapentity.helpers import (
 from mapentity.registry import app_settings
 
 
-class MapEntityCaptureHelpersTest(TestCase):
+class MapEntityCaptureHelpersTest(SimpleTestCase):
     def test_capture_url_uses_setting(self):
-        orig = app_settings["CAPTURE_SERVER"]
-        app_settings["CAPTURE_SERVER"] = "https://vlan"
-        url = capture_url("")
+        with mock.patch.dict(app_settings, {"CAPTURE_SERVER": "https://vlan"}):
+            url = capture_url("")
         self.assertTrue(url.startswith("https://vlan"))
-        app_settings["CAPTURE_SERVER"] = orig
 
     def test_capture_url_is_escaped(self):
         url = capture_url("http://geotrek.fr")
@@ -30,13 +28,16 @@ class MapEntityCaptureHelpersTest(TestCase):
     def test_capture_url_has_auth_token(self, mocked_capture):
         mocked_capture.return_value = b"*"
         dest = default_storage.get_available_name("test.png")
+        self.addCleanup(
+            lambda: (
+                default_storage.delete(dest) if default_storage.exists(dest) else None
+            )
+        )
         capture_map_image("", dest)
         url = mocked_capture.call_args[0][0]
         self.assertIn("auth_token", url)
         self.assertEqual(mocked_capture.call_args[1]["width"], 1400)
         self.assertEqual(mocked_capture.call_args[1]["height"], 900)
-        if default_storage.exists(dest):
-            default_storage.delete(dest)
 
     @mock.patch("mapentity.helpers.capture_image")
     def test_capture_map_image_aspect_printcontext_and_overwrite(self, mocked_capture):
@@ -78,13 +79,11 @@ class MapEntityCaptureHelpersTest(TestCase):
         self.assertIn("%23bazinga", url)
 
 
-class MapEntityConvertHelpersTest(TestCase):
+class MapEntityConvertHelpersTest(SimpleTestCase):
     def test_convert_url_uses_setting(self):
-        orig = app_settings["CONVERSION_SERVER"]
-        app_settings["CONVERSION_SERVER"] = "https://vlan"
-        url = convertit_url("")
+        with mock.patch.dict(app_settings, {"CONVERSION_SERVER": "https://vlan"}):
+            url = convertit_url("")
         self.assertTrue(url.startswith("https://vlan"))
-        app_settings["CONVERSION_SERVER"] = orig
 
     def test_convert_url_is_escaped(self):
         url = convertit_url("http://geotrek.fr")
@@ -115,18 +114,16 @@ class MapEntityConvertHelpersTest(TestCase):
         self.assertEqual(convertit_mimetype(".pdf"), "application/pdf")
 
 
-class UserHasPermTest(TestCase):
+class UserHasPermTest(SimpleTestCase):
     def setUp(self):
         self.user = mock.MagicMock()
 
     def test_return_true_if_anonymous_has_perm(self):
-        orig = app_settings["ANONYMOUS_VIEWS_PERMS"]
-        app_settings["ANONYMOUS_VIEWS_PERMS"] = ("view-perm",)
-        self.assertTrue(user_has_perm(self.user, "view-perm"))
-        app_settings["ANONYMOUS_VIEWS_PERMS"] = orig
+        with mock.patch.dict(app_settings, {"ANONYMOUS_VIEWS_PERMS": ("view-perm",)}):
+            self.assertTrue(user_has_perm(self.user, "view-perm"))
 
 
-class DownloadStreamTest(TestCase):
+class DownloadStreamTest(SimpleTestCase):
     @mock.patch("mapentity.helpers.requests.get")
     def test_headers_can_be_specified_for_download(self, get_mocked):
         # Required to specified language for example

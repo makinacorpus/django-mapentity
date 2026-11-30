@@ -1,9 +1,6 @@
 describe('DummyModel Delete', () => {
-    let entitiesToDelete = []
-
     beforeEach(() => {
         cy.login()
-        cy.mockTiles()
         cy.intercept('GET', '**/api/dummymodel/drf/dummymodels.datatables*bbox=*').as('getDatatables')
     })
 
@@ -56,7 +53,8 @@ describe('DummyModel Delete', () => {
                 cy.get("#btn-batch-editing").first().click();
                 cy.get("#btn-delete").first().click();
 
-                cy.get('form').get('input[type=submit]').click({force: true})
+                cy.get('form').find('input[type=submit]').click({force: true})
+                cy.url({timeout: 10000}).should('include', '/dummymodel/list')
             } else {
                 cy.log('Skipping bulk delete - not enough entities remaining')
             }

@@ -93,7 +93,7 @@ class AttachmentFactory(factory.django.DjangoModelFactory):
     class Meta:
         model = get_attachment_model()
 
-    attachment_file = get_dummy_uploaded_file()
+    attachment_file = factory.LazyFunction(get_dummy_uploaded_file)
     filetype = factory.SubFactory(FileTypeFactory)
     license = factory.SubFactory(LicenseFactory)
 

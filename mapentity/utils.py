@@ -16,7 +16,9 @@ def get_internal_user():
     if cached_value is not None:
         user_id = int(cached_value)
         try:
-            internal_user = User.objects.get(pk=user_id)
+            internal_user = User.objects.get(
+                pk=user_id, username=app_settings["INTERNAL_USER"]
+            )
         except User.DoesNotExist:
             pass
 

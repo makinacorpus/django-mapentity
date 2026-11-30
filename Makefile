@@ -46,22 +46,20 @@ report ?= report -m
 .PHONY: coverage
 coverage:
 	@$(PRINT_COLOR) "$(COLOR_SUCCESS) ### Start coverage ### $(COLOR_RESET)\n"
-	$(docker_compose) run --rm -it web coverage run --parallel-mode --concurrency=multiprocessing ./manage.py test $(test_name) --parallel -v $(verbose_level) || true
-	$(docker_compose) run --rm -it web bash -c "coverage combine && coverage $(report)"
-	$(docker_compose) run --rm -it web coverage xml -o coverage.xml
-	rm .coverage* || true
+	$(docker_compose) run --rm --no-deps web bash -c "coverage run --parallel-mode --concurrency=multiprocessing ./manage.py test $(test_name) --parallel -v $(verbose_level) && coverage combine && coverage $(report) && coverage xml -o coverage.xml"
+	rm -f .coverage*
 
-verbose_level ?= 1
 .PHONY: test
 test:
 	@$(PRINT_COLOR) "$(COLOR_SUCCESS) ### Start tests ### $(COLOR_RESET)\n"
-	$(docker_compose) run --rm web ./manage.py test $(test_name) --parallel -v $(verbose_level)
+	$(docker_compose) run --rm --no-deps web ./manage.py test $(test_name) --parallel -v $(verbose_level)
 
+.PHONY: messages_python messages_js messages
 messages_python:
-	$(docker_compose) run --rm web ./manage.py makemessages -a --no-location --no-obsolete --no-wrap
+	$(docker_compose) run --rm --no-deps web ./manage.py makemessages -a --no-location --no-obsolete --no-wrap
 
 messages_js:
-	$(docker_compose) run --rm web ./manage.py makemessages -a -d djangojs --no-location --no-obsolete --no-wrap --ignore=node_modules/** --ignore=mapentity/static/mapentity/dist/**
+	$(docker_compose) run --rm --no-deps web ./manage.py makemessages -a -d djangojs --no-location --no-obsolete --no-wrap --ignore=node_modules/** --ignore=mapentity/static/mapentity/dist/**
 
 messages: messages_python messages_js
 
@@ -78,22 +76,21 @@ frontend_build:
 frontend_watch:
 	npm run watch
 
+.PHONY: install_layers serve_e2e run_e2e
 install_layers:
-	$(docker_compose) run --rm web ./manage.py install_layer osm --order=0
-	$(docker_compose) run --rm web ./manage.py install_layer opentopomap --order=1
-	$(docker_compose) run --rm web ./manage.py install_layer ign cadastre --order=0 --overlay
+	$(docker_compose) run --rm --no-deps web bash -c "./manage.py install_layer osm --order=0 && ./manage.py install_layer opentopomap --order=1 && ./manage.py install_layer ign cadastre --order=0 --overlay"
 
 serve_e2e:
-	$(docker_compose) run -e DJANGO_SETTINGS_MODULE=test_project.settings.e2e --rm web ./manage.py migrate
-	$(docker_compose) run -e DJANGO_SETTINGS_MODULE=test_project.settings.e2e --rm web ./manage.py flush --no-input
-	$(docker_compose) run -e DJANGO_SETTINGS_MODULE=test_project.settings.e2e --rm web ./manage.py update_permissions_mapentity
-	$(docker_compose) run -e DJANGO_SETTINGS_MODULE=test_project.settings.e2e --rm web ./manage.py install_layer osm --order=0
-	$(docker_compose) run -e DJANGO_SETTINGS_MODULE=test_project.settings.e2e --rm web ./manage.py install_layer opentopomap --order=1
-	$(docker_compose) run -e DJANGO_SETTINGS_MODULE=test_project.settings.e2e --rm web ./manage.py install_layer ign cadastre --order=0 --overlay
-
-	echo "from django.contrib.auth import get_user_model; User = get_user_model(); User.objects.create_superuser('admin', 'admin@test.com', 'admin')" | $(docker_compose) run -e DJANGO_SETTINGS_MODULE=test_project.settings.e2e --rm web ./manage.py shell
-	$(docker_compose) run -e DJANGO_SETTINGS_MODULE=test_project.settings.e2e --rm web ./manage.py create_test_data --dummies 20 --cities 5 --roads 10 --geopoints 10
-	$(docker_compose) run -p 8000:8000 -e DJANGO_SETTINGS_MODULE=test_project.settings.e2e  -v ./:/code/src --rm web ./manage.py runserver 0.0.0.0:8000
+	$(docker_compose) run -e DJANGO_SETTINGS_MODULE=test_project.settings.e2e --rm --no-deps web bash -c "\
+		./manage.py migrate && \
+		./manage.py flush --no-input && \
+		./manage.py update_permissions_mapentity && \
+		./manage.py install_layer osm --order=0 && \
+		./manage.py install_layer opentopomap --order=1 && \
+		./manage.py install_layer ign cadastre --order=0 --overlay && \
+		python -c \"import os, django; os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'test_project.settings.e2e'); django.setup(); from django.contrib.auth import get_user_model; get_user_model().objects.create_superuser('admin', 'admin@test.com', 'admin')\" && \
+		./manage.py create_test_data --dummies 20 --cities 5 --roads 10 --geopoints 10"
+	$(docker_compose) run -p 8000:8000 -e DJANGO_SETTINGS_MODULE=test_project.settings.e2e -v ./:/code/src --rm --no-deps web ./manage.py runserver --noreload 0.0.0.0:8000
 
 BROWSER ?= electron
 run_e2e:

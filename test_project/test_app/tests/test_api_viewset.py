@@ -1,4 +1,4 @@
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 from rest_framework.serializers import ModelSerializer
 from rest_framework.test import APIRequestFactory
 
@@ -21,7 +21,7 @@ class MapEntityViewSetQuerysetPropertyTestCase(TestCase):
         self.assertEqual(list(qs), list(DummyModel.objects.all()))
 
 
-class DatatablesSerializerFieldMergingTestCase(TestCase):
+class DatatablesSerializerFieldMergingTestCase(SimpleTestCase):
     def test_fields_all_stays_all(self):
         """When serializer uses fields='__all__', DatatablesSerializer should keep '__all__'"""
 

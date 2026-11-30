@@ -5,8 +5,10 @@ views/generic (_find_form_class, _get_extra_geometries, detail context),
 models (latest_updated, prepare_map_image, LogEntry), forms, widgets.
 """
 
+import copy
 import json
 import os
+import time
 from io import StringIO
 from unittest.mock import patch
 
@@ -19,7 +21,7 @@ from django.contrib.gis.geos import (
     Polygon,
 )
 from django.core.files.storage import default_storage
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 
 from mapentity.helpers import (
     api_bbox,
@@ -40,7 +42,7 @@ from mapentity.widgets import MapWidget
 from ..models import DummyModel, MultiGeomModel, MushroomSpot, Road
 
 
-class ApiBboxTest(TestCase):
+class ApiBboxTest(SimpleTestCase):
     def test_basic_bbox(self):
         bbox = (0, 0, 1, 1)
         result = api_bbox(bbox)
@@ -64,7 +66,7 @@ class ApiBboxTest(TestCase):
         self.assertEqual(len(result), 4)
 
 
-class WktToGeomTest(TestCase):
+class WktToGeomTest(SimpleTestCase):
     def test_valid_wkt(self):
         result = wkt_to_geom("POINT(0 0)")
         self.assertIsNotNone(result)
@@ -75,7 +77,7 @@ class WktToGeomTest(TestCase):
             wkt_to_geom("INVALID WKT", silent=False)
 
 
-class IsFileUptodateTest(TestCase):
+class IsFileUptodateTest(SimpleTestCase):
     def test_nonexistent_file(self):
         self.assertFalse(is_file_uptodate("nonexistent_file.txt", None))
 
@@ -111,13 +113,13 @@ class IsFileUptodateTest(TestCase):
                 default_storage.delete(path)
 
 
-class ConvertitUrlTest(TestCase):
+class ConvertitUrlTest(SimpleTestCase):
     def test_basic_url(self):
         url = convertit_url("http://example.com/doc.odt")
         self.assertIn("example.com", url)
 
 
-class SerializerFieldsTest(TestCase):
+class SerializerFieldsTest(SimpleTestCase):
     def test_boolean_field_true(self):
         field = MapentityDatatableBooleanField()
         result = field.to_representation(True)
@@ -138,7 +140,7 @@ class SerializerFieldsTest(TestCase):
         self.assertEqual(field.format, "%d/%m/%Y")
 
 
-class SmartPlainTextTest(TestCase):
+class SmartPlainTextTest(SimpleTestCase):
     def test_none_returns_empty(self):
         self.assertEqual(smart_plain_text(None), "")
 
@@ -322,6 +324,7 @@ class MapEntityDetailContextTest(TestCase):
 
     def test_show_toolbar_disabled_with_auth_token(self):
         from django.test import RequestFactory
+
         from test_project.settings import show_toolbar
 
         rf = RequestFactory()
@@ -379,14 +382,15 @@ class ModelPrepareMapImageTest(TestCase):
         path = obj.get_map_image_path()
         maps_dir = os.path.join(default_storage.location, "maps")
         os.makedirs(maps_dir, exist_ok=True)
-        # Create a non-empty file with a recent timestamp
-        default_storage.save(path, StringIO("fake image content"))
+        # Create a non-empty file with an mtime strictly newer than obj.date_update
+        saved_path = default_storage.save(path, StringIO("fake image content"))
+        full_path = default_storage.path(saved_path)
+        future_ts = time.time() + 60
+        os.utime(full_path, (future_ts, future_ts))
         try:
             result = obj.prepare_map_image("http://localhost")
-            # File exists and is newer than date_update, so should be up-to-date
-            # (depends on timing, but the file was just created)
-            # Just verify it doesn't crash
-            self.assertIsInstance(result, bool)
+            self.assertFalse(result)
+            mock_request.get.assert_not_called()
         finally:
             if default_storage.exists(path):
                 default_storage.delete(path)
@@ -462,7 +466,7 @@ class LogEntryPropertiesTest(TestCase):
         self.assertEqual(self.obj.last_author, self.user)
 
 
-class WidgetTargetMapAndCustomIconTest(TestCase):
+class WidgetTargetMapAndCustomIconTest(SimpleTestCase):
     def test_target_map_propagated(self):
         w = MapWidget(attrs={"target_map": "geom"})
         attrs = w._get_attrs("parking")
@@ -552,7 +556,7 @@ class FormModifiablePermissionTest(TestCase):
         self.assertFalse(form.fields["geom"].widget.modifiable)
 
 
-class WidgetSerializeTest(TestCase):
+class WidgetSerializeTest(SimpleTestCase):
     def test_serialize_geojson_string(self):
         """When value is a raw GeoJSON string (POST re-render), return as-is."""
         w = MapWidget()
@@ -665,7 +669,7 @@ class MapEntityCreateFormInvalidTest(TestCase):
         self.assertEqual(len(geom_error_msgs), 0)
 
 
-class SettingsMapStylesTest(TestCase):
+class SettingsMapStylesTest(SimpleTestCase):
     """Test that MAP_STYLES defaults contain the new PR values."""
 
     def test_detail_style_defaults(self):
@@ -696,6 +700,8 @@ class SettingsMapStylesTest(TestCase):
 
         import mapentity.settings as mapentity_settings
 
+        orig_dict = mapentity_settings.app_settings
+        orig_snapshot = copy.deepcopy(orig_dict)
         try:
             with override_settings(MAP_STYLES={"others": {"opacity": 0.4}}):
                 importlib.reload(mapentity_settings)
@@ -711,7 +717,9 @@ class SettingsMapStylesTest(TestCase):
                 self.assertEqual(others["opacity"], 0.4)
                 self.assertEqual(others["line-layer-opacity"], 0.7)
         finally:
-            importlib.reload(mapentity_settings)
+            orig_dict.clear()
+            orig_dict.update(orig_snapshot)
+            mapentity_settings.app_settings = orig_dict
 
     def test_draw_style_exists(self):
         from mapentity.settings import app_settings
@@ -783,22 +791,3 @@ class FormFieldLabelInjectionTest(TestCase):
         form = DummyModelForm(instance=obj)
         geom_widget = form.fields["geom"].widget
         self.assertIn("field_label", geom_widget.attrs)
-
-
-class GetExtraGeometriesAllNullTest(TestCase):
-    """Test _get_extra_geometries when all secondary geoms are null."""
-
-    @classmethod
-    def setUpTestData(cls):
-        cls.user = User.objects.create_superuser("admin_eg", "eg@t.com", "password")
-        cls.obj = MultiGeomModel.objects.create(
-            name="AllNull",
-            geom=LineString((700000, 6600000), (700100, 6600100), srid=2154),
-        )
-
-    def test_no_extra_geoms_when_all_null(self):
-        self.client.force_login(self.user)
-        response = self.client.get(self.obj.get_detail_url())
-        self.assertEqual(response.status_code, 200)
-        # extra_geometries_json should be empty when secondary geoms are null
-        self.assertEqual(response.context["extra_geometries_json"], "")

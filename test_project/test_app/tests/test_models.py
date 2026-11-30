@@ -1,4 +1,4 @@
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 
 from mapentity.helpers import clone_attachment
 from mapentity.tests.factories import AttachmentFactory
@@ -90,7 +90,7 @@ class MapEntityDuplicateMixinTest(TestCase):
         self.assertIsNone(ManikinModel.get_duplicate_url(mk))
 
 
-class SnappingConfigTest(TestCase):
+class SnappingConfigTest(SimpleTestCase):
     def test_road_model_has_no_snapping_config(self):
         """snapping_config is now defined on the MapWidget, not the model."""
         self.assertIsNone(getattr(Road, "snapping_config", None))

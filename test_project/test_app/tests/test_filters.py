@@ -33,40 +33,26 @@ class PolygonTest:
         self.assertEqual(2, len(result))
 
 
-"""
-We will need to put it again when geom can be really nullable
-class PolygonFilterTest(PolygonTest, TestCase):
-
-    def setUp(self):
-        self.model = Topology
-        self.none = Topology.objects.create(geom=None)
-        path = PathFactory.create(geom='SRID=%s;LINESTRING(0 0, 10 0, 10 10)' % settings.SRID)
-        self.basic = TopologyFactory.create(paths=[(path, .1, .1)])
-        self.outside = TopologyFactory.create(paths=[(path, .1, .1)])
-
-        self.filter = PolygonFilter()
-"""
-
-
 class PythonPolygonFilterTest(PolygonTest, TestCase):
-    def setUp(self):
-        self.model = MushroomSpot
-        self.none = MushroomSpot.objects.create()
-
-        self.basic = MushroomSpot.objects.create(
+    @classmethod
+    def setUpTestData(cls):
+        cls.model = MushroomSpot
+        cls.none = MushroomSpot.objects.create()
+        cls.basic = MushroomSpot.objects.create(
             serialized=f"SRID={settings.SRID};LINESTRING(0 0, 10 0)"
         )
-        self.outside = MushroomSpot.objects.create(
+        cls.outside = MushroomSpot.objects.create(
             serialized=f"SRID={settings.SRID};LINESTRING(0 10, 10 10)"
         )
-
-        self.filter = PythonPolygonFilter()
+        cls.filter = PythonPolygonFilter()
 
 
 class PluggableFilterSetTest(TestCase):
-    def setUp(self):
-        self.spot = MushroomSpot.objects.create()
+    @classmethod
+    def setUpTestData(cls):
+        cls.spot = MushroomSpot.objects.create()
 
+    def setUp(self):
         class MushroomSpotFilterSet(MapEntityFilterSet):
             class Meta:
                 model = MushroomSpot

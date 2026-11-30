@@ -1,7 +1,7 @@
 from unittest.mock import mock_open, patch
 
 from django.contrib.gis.geos import Point
-from django.test import TestCase
+from django.test import SimpleTestCase
 
 from mapentity.widgets import (
     HiddenGeometryWidget,
@@ -11,7 +11,7 @@ from mapentity.widgets import (
 )
 
 
-class HiddenGeometryWidgetTestCase(TestCase):
+class HiddenGeometryWidgetTestCase(SimpleTestCase):
     def test_widget_transform_if_srid(self):
         """Widget should transform geometry to API_SRID if geos object provided"""
         widget = HiddenGeometryWidget()
@@ -23,7 +23,7 @@ class HiddenGeometryWidgetTestCase(TestCase):
         )
 
 
-class MapWidgetTestCase(TestCase):
+class MapWidgetTestCase(SimpleTestCase):
     def test_serialize_none(self):
         widget = MapWidget()
         self.assertEqual(widget.serialize(None), "")
@@ -148,7 +148,7 @@ class MapWidgetTestCase(TestCase):
         self.assertEqual(context["serialized"], "")
 
 
-class MapWidgetSnappingConfigTestCase(TestCase):
+class MapWidgetSnappingConfigTestCase(SimpleTestCase):
     def test_snapping_config_not_present_by_default(self):
         widget = MapWidget()
         attrs = widget._get_attrs("myfield")
@@ -202,7 +202,7 @@ class MapWidgetSnappingConfigTestCase(TestCase):
         self.assertIsNone(widget.attrs.get("snapping_config"))
 
 
-class SelectMultipleWithPopTestCase(TestCase):
+class SelectMultipleWithPopTestCase(SimpleTestCase):
     def test_widget_rendering(self):
         widget = SelectMultipleWithPop(add_url="/add/")
         output = widget.render("select-multiple", value="value")
@@ -217,7 +217,7 @@ class SelectMultipleWithPopTestCase(TestCase):
         self.assertIn('<i class="bi bi-plus"></i>', output)
 
 
-class CustomIconResolutionTestCase(TestCase):
+class CustomIconResolutionTestCase(SimpleTestCase):
     def test_resolve_custom_icon_empty(self):
         self.assertEqual(_resolve_custom_icon(""), "")
         self.assertIsNone(_resolve_custom_icon(None))
@@ -241,7 +241,7 @@ class CustomIconResolutionTestCase(TestCase):
         self.assertEqual(result, "icon.svg")
 
 
-class MapWidgetFormTestCase(TestCase):
+class MapWidgetFormTestCase(SimpleTestCase):
     def test_form_with_geom_type_list(self):
         from mapentity.forms import MapEntityForm
         from test_project.test_app.models import DummyModel

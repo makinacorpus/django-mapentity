@@ -90,21 +90,17 @@ class MapEntityFormTest(TestCase):
         # Test that M2M have select2 widget
         form = ComplexmodelForm()
         self.assertIn("tags", form.fields)
-        self.assertTrue(
-            isinstance(form.fields["tags"].widget, autocomplete.Select2Multiple)
-        )
+        self.assertIsInstance(form.fields["tags"].widget, autocomplete.Select2Multiple)
 
     def test_fk_widget(self):
         # Test that FK have select2 widget
         form = ComplexmodelForm()
         self.assertIn("located_in", form.fields)
-        self.assertTrue(
-            isinstance(form.fields["located_in"].widget, autocomplete.ListSelect2)
+        self.assertIsInstance(
+            form.fields["located_in"].widget, autocomplete.ListSelect2
         )
         self.assertIn("road", form.fields)
-        self.assertTrue(
-            isinstance(form.fields["road"].widget, autocomplete.ListSelect2)
-        )
+        self.assertIsInstance(form.fields["road"].widget, autocomplete.ListSelect2)
 
     def test_default_fk_and_m2m_querysets(self):
         # Test that undeclared FK and M2M fields use remote_queryset by default
@@ -121,16 +117,14 @@ class MapEntityFormTest(TestCase):
     def test_declared_fk_and_m2m_querysets_not_overridden(self):
         # Test that custom querysets on declared FK and M2M fields are preserved
         form = CustomQuerysetComplexModelForm()
-        self.assertTrue(
-            isinstance(form.fields["located_in"].widget, autocomplete.ListSelect2)
+        self.assertIsInstance(
+            form.fields["located_in"].widget, autocomplete.ListSelect2
         )
         self.assertCountEqual(
             form.fields["located_in"].queryset,
             [self.city_a],
         )
-        self.assertTrue(
-            isinstance(form.fields["tags"].widget, autocomplete.Select2Multiple)
-        )
+        self.assertIsInstance(form.fields["tags"].widget, autocomplete.Select2Multiple)
         self.assertCountEqual(
             form.fields["tags"].queryset,
             [self.tag_t],
@@ -140,26 +134,22 @@ class MapEntityFormTest(TestCase):
         # Test that ModelMultipleChoiceField have select2 widget
         form = ComplexmodelForm()
         self.assertIn("extra_field_queryset", form.fields)
-        self.assertTrue(
-            isinstance(
-                form.fields["extra_field_queryset"].widget, autocomplete.Select2Multiple
-            )
+        self.assertIsInstance(
+            form.fields["extra_field_queryset"].widget, autocomplete.Select2Multiple
         )
 
     def test_MultipleChoiceField_widget(self):
         # Test that MultipleChoiceField have select2 widget
         form = ComplexmodelForm()
         self.assertIn("extra_field_choices", form.fields)
-        self.assertTrue(
-            isinstance(
-                form.fields["extra_field_choices"].widget, autocomplete.Select2Multiple
-            )
+        self.assertIsInstance(
+            form.fields["extra_field_choices"].widget, autocomplete.Select2Multiple
         )
 
     def test_do_not_change_unwanted_widgets(self):
         form = ComplexmodelForm()
         self.assertIn("name_en", form.fields)
-        self.assertTrue(isinstance(form.fields["name_en"].widget, forms.TextInput))
+        self.assertIsInstance(form.fields["name_en"].widget, forms.TextInput)
 
 
 class MapEntityRichTextFormTest(TestCase):
@@ -176,7 +166,9 @@ class MapEntityRichTextFormTest(TestCase):
         sample_object = DummyModel.objects.create()
 
         form = DummyForm(instance=sample_object)
-        self.assertIn("", form.fields["description"].help_text)
+        self.assertNotIn(
+            "characters maximum recommended", form.fields["description"].help_text
+        )
         self.assertIn(
             "Short description, 5 characters maximum recommended",
             form.fields["short_description"].help_text,
@@ -232,7 +224,7 @@ class MultiUpdateFilterTest(TestCase):
     def test_boolean_fields(self):
         fields = self.form.fields
         for field in ["public_en", "public_fr", "public_zh_hant"]:
-            self.assertTrue(isinstance(fields[field], forms.ChoiceField))
+            self.assertIsInstance(fields[field], forms.ChoiceField)
             self.assertEqual(
                 fields[field].widget.choices,
                 [("nothing", "Do nothing"), ("true", "Yes"), ("false", "No")],
@@ -240,7 +232,7 @@ class MultiUpdateFilterTest(TestCase):
 
     def test_nullable_foreign_key_fields(self):
         fields = self.form.fields
-        self.assertTrue(isinstance(fields["located_in"], forms.ChoiceField))
+        self.assertIsInstance(fields["located_in"], forms.ChoiceField)
         self.assertIn(("nothing", "Do nothing"), fields["located_in"].widget.choices)
         self.assertIn(("", "Null value"), fields["located_in"].widget.choices)
         self.assertEqual(fields["located_in"].initial, "nothing")
@@ -248,14 +240,14 @@ class MultiUpdateFilterTest(TestCase):
     def test_nullable_but_not_blank_foreign_key_fields(self):
         form = ManikinModelForm()
         fields = form.fields
-        self.assertTrue(isinstance(fields["dummy"], forms.ChoiceField))
+        self.assertIsInstance(fields["dummy"], forms.ChoiceField)
         self.assertIn(("nothing", "Do nothing"), fields["dummy"].widget.choices)
         self.assertNotIn(("", "Null value"), fields["dummy"].widget.choices)
         self.assertEqual(fields["dummy"].initial, "nothing")
 
     def test_not_nullable_foreign_key_fields(self):
         fields = self.form.fields
-        self.assertTrue(isinstance(fields["road"], forms.ChoiceField))
+        self.assertIsInstance(fields["road"], forms.ChoiceField)
         self.assertIn(("nothing", "Do nothing"), fields["road"].widget.choices)
         self.assertNotIn(("", "Null"), fields["road"].widget.choices)
         self.assertEqual(fields["road"].initial, "nothing")

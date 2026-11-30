@@ -3,20 +3,16 @@ import os
 from unittest import mock
 
 import django
-import factory
 from bs4 import BeautifulSoup
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
 from django.contrib.contenttypes.models import ContentType
-from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
 from django.test import RequestFactory, TestCase
 from django.test.utils import override_settings
 from django.urls import reverse
 from django.utils.encoding import force_str
 from django.utils.translation import get_language
-from faker import Faker
-from faker.providers import geo
 from freezegun import freeze_time
 
 from mapentity.models import LogEntry
@@ -25,7 +21,7 @@ from mapentity.tests import MapEntityLiveTest, MapEntityTest
 from mapentity.tests.factories import AttachmentFactory, SuperUserFactory, UserFactory
 from mapentity.views import Convert, JSSettings, MapEntityList, ServeAttachment
 
-from ..models import City, ComplexModel, DummyModel, FileType
+from ..models import City, ComplexModel, DummyModel
 from ..views import (
     ComplexModelMultiDelete,
     ComplexModelMultiUpdate,
@@ -36,19 +32,7 @@ from ..views import (
 )
 from .factories import ComplexModelFactory, DummyModelFactory, RoadFactory
 
-fake = Faker("en_US")
-fake.add_provider(geo)
-
 User = get_user_model()
-
-
-def get_dummy_uploaded_file(name="file.pdf"):
-    return SimpleUploadedFile(name, b"*" * 300, content_type="application/pdf")
-
-
-class FileTypeFactory(factory.django.DjangoModelFactory):
-    class Meta:
-        model = FileType
 
 
 class DummyModelFunctionalTest(MapEntityTest):
@@ -100,26 +84,23 @@ class DummyModelLiveTest(MapEntityLiveTest):
 
 
 class BaseTest(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls._base_user = User.objects.create_user(
+            cls.__name__ + "User", "email@corp.com", "booh"
+        )
+        cls._base_superuser = User.objects.create_superuser(
+            cls.__name__ + "Superuser", "email@corp.com", "booh"
+        )
+
     def login(self):
-        if getattr(self, "user", None) is None:
-            user = User.objects.create_user(
-                self.__class__.__name__ + "User", "email@corp.com", "booh"
-            )
-            setattr(self, "user", user)
-        self.logout()
-        success = self.client.login(username=self.user.username, password="booh")
-        self.assertTrue(success)
+        self.user = User.objects.get(pk=self._base_user.pk)
+        self.client.force_login(self.user)
         return self.user
 
     def login_as_superuser(self):
-        if getattr(self, "superuser", None) is None:
-            superuser = User.objects.create_superuser(
-                self.__class__.__name__ + "Superuser", "email@corp.com", "booh"
-            )
-            setattr(self, "superuser", superuser)
-        self.logout()
-        success = self.client.login(username=self.superuser.username, password="booh")
-        self.assertTrue(success)
+        self.superuser = User.objects.get(pk=self._base_superuser.pk)
+        self.client.force_login(self.superuser)
         return self.superuser
 
     def logout(self):
@@ -208,15 +189,20 @@ class ConvertTest(BaseTest):
 
 
 class AttachmentTest(BaseTest):
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        call_command("update_permissions_mapentity", verbosity=0)
+
     def setUp(self):
-        app_settings["SENDFILE_HTTP_HEADER"] = "X-Accel-Redirect"
+        patcher = mock.patch.dict(
+            app_settings, {"SENDFILE_HTTP_HEADER": "X-Accel-Redirect"}
+        )
+        patcher.start()
+        self.addCleanup(patcher.stop)
         self.obj = DummyModelFactory.create()
         self.attachment = AttachmentFactory.create(content_object=self.obj)
         self.url = f"/media/{self.attachment.attachment_file}"
-        call_command("update_permissions_mapentity")
-
-    def tearDown(self):
-        app_settings["SENDFILE_HTTP_HEADER"] = None
 
     def download(self, url):
         return self.client.get(url, REMOTE_ADDR="6.6.6.6")
@@ -289,12 +275,14 @@ class AttachmentTest(BaseTest):
         self.assertContains(response, "*********")
 
     def test_http_headers_attachment(self):
-        app_settings["SENDFILE_HTTP_HEADER"] = "X-Accel-Redirect"
         request = RequestFactory().get("/fake-path")
-        request.user = User.objects.create_superuser("test", "email@corp.com", "booh")
-        response = ServeAttachment.as_view()(
-            request, path=str(self.attachment.attachment_file)
-        )
+        request.user = self._base_superuser
+        with mock.patch.dict(
+            app_settings, {"SENDFILE_HTTP_HEADER": "X-Accel-Redirect"}
+        ):
+            response = ServeAttachment.as_view()(
+                request, path=str(self.attachment.attachment_file)
+            )
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.content, b"")
         self.assertEqual(
@@ -308,23 +296,21 @@ class AttachmentTest(BaseTest):
                 str(self.attachment.attachment_file.name).split("/")[-1]
             ),
         )
-        app_settings["SENDFILE_HTTP_HEADER"] = None
 
     def test_http_headers_inline(self):
-        app_settings["SERVE_MEDIA_AS_ATTACHMENT"] = False
         request = RequestFactory().get("/fake-path")
-        request.user = User.objects.create_superuser("test", "email@corp.com", "booh")
-        response = ServeAttachment.as_view()(
-            request, path=str(self.attachment.attachment_file)
-        )
+        request.user = self._base_superuser
+        with mock.patch.dict(app_settings, {"SERVE_MEDIA_AS_ATTACHMENT": False}):
+            response = ServeAttachment.as_view()(
+                request, path=str(self.attachment.attachment_file)
+            )
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.content, b"")
         self.assertEqual(response["Content-Type"], "application/pdf")
-        self.assertFalse("Content-Disposition" in response)
-        app_settings["SERVE_MEDIA_AS_ATTACHMENT"] = True
+        self.assertNotIn("Content-Disposition", response)
 
 
-class SettingsViewTest(BaseTest):
+class SettingsViewTest(TestCase):
     def _get_context(self):
         view = JSSettings()
         view.request = RequestFactory().get("/fake-path")
@@ -424,34 +410,30 @@ class ListViewTest(BaseTest):
 
 
 class MapEntityLayerViewTest(BaseTest):
-    def setUp(self):
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
         DummyModelFactory.create_batch(30)
         DummyModelFactory.create(name="toto")
 
-        self.login()
-        self.user.is_superuser = True
-        self.user.save()
-        self.logout()
+    def setUp(self):
+        self.login_as_superuser()
 
     def test_geojson_layer_returns_all_by_default(self):
-        self.login()
         response = self.client.get(DummyModel.get_geojson_list_url())
         self.assertEqual(len(response.json()["features"]), 31)
 
     def test_geojson_layer_can_be_filtered(self):
-        self.login()
         response = self.client.get(DummyModel.get_geojson_list_url() + "?name=toto")
         self.assertEqual(len(response.json()["features"]), 1)
 
     def test_geojson_layer_with_parameters_is_not_cached(self):
-        self.login()
         response = self.client.get(DummyModel.get_geojson_list_url() + "?name=toto")
         self.assertEqual(len(response.json()["features"]), 1)
         response = self.client.get(DummyModel.get_geojson_list_url())
         self.assertEqual(len(response.json()["features"]), 31)
 
     def test_geojson_layer_with_parameters_does_not_use_cache(self):
-        self.login()
         response = self.client.get(DummyModel.get_geojson_list_url())
         self.assertEqual(len(response.json()["features"]), 31)
         response = self.client.get(DummyModel.get_geojson_list_url() + "?name=toto")
@@ -459,12 +441,10 @@ class MapEntityLayerViewTest(BaseTest):
 
 
 class DetailViewTest(BaseTest):
-    def setUp(self):
-        self.login()
-        self.user.is_superuser = True
-        self.user.save()
-        self.logout()
-        self.object = DummyModelFactory.create(name="dumber")
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.object = DummyModelFactory.create(name="dumber")
 
     def test_mapentity_template_is_last_candidate(self):
         detailview = DummyDetail()
@@ -475,7 +455,7 @@ class DetailViewTest(BaseTest):
         )
 
     def test_properties_shown_in_extended_template(self):
-        self.login()
+        self.login_as_superuser()
         response = self.client.get(self.object.get_detail_url())
         self.assertTemplateUsed(
             response, template_name="test_app/dummymodel_detail.html"
@@ -483,14 +463,9 @@ class DetailViewTest(BaseTest):
         self.assertContains(response, "dumber")
 
     def test_export_buttons_odt(self):
-        self.login()
-
-        tmp = app_settings["MAPENTITY_WEASYPRINT"]
-        app_settings["MAPENTITY_WEASYPRINT"] = False
-
-        response = self.client.get(self.object.get_detail_url())
-
-        app_settings["MAPENTITY_WEASYPRINT"] = tmp
+        self.login_as_superuser()
+        with mock.patch.dict(app_settings, {"MAPENTITY_WEASYPRINT": False}):
+            response = self.client.get(self.object.get_detail_url())
 
         self.assertContains(
             response,
@@ -508,32 +483,23 @@ class DetailViewTest(BaseTest):
         )
 
     def test_export_buttons_weasyprint(self):
-        self.login()
+        self.login_as_superuser()
+        with mock.patch.dict(app_settings, {"MAPENTITY_WEASYPRINT": True}):
+            response = self.client.get(self.object.get_detail_url())
 
-        tmp = app_settings["MAPENTITY_WEASYPRINT"]
-        app_settings["MAPENTITY_WEASYPRINT"] = True
-
-        response = self.client.get(self.object.get_detail_url())
-
-        app_settings["MAPENTITY_WEASYPRINT"] = tmp
-
-        if app_settings["MAPENTITY_WEASYPRINT"]:
-            self.assertContains(
-                response,
-                f'href="/document/dummymodel-{self.object.pk}.pdf"',
-            )
-        else:
-            self.assertContains(
-                response,
-                f'href="/document/dummymodel-{self.object.pk}.odt"',
-            )
+        self.assertTrue(response.context["mapentity_weasyprint"])
+        self.assertContains(
+            response,
+            f'href="{self.object.get_document_url()}"',
+        )
+        self.assertContains(response, "paperclip/fileicons/pdf.png")
         self.assertNotContains(
             response,
             f'href="/convert/?url=/document/dummymodel-{self.object.pk}.odt&to=doc"',
         )
 
     def test_detail_fragment(self):
-        self.login()
+        self.login_as_superuser()
         response = self.client.get(self.object.get_detail_url())
         self.assertContains(response, "<h3>Fragment dummymodel</h3>")
 
@@ -762,13 +728,13 @@ class MultiUpdateViewTest(BaseTest):
 
 
 class ViewPermissionsTest(BaseTest):
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.object = DummyModel.objects.create()
+
     def setUp(self):
         self.login()
-        self.user.user_permissions.all().delete()  # WTF ?
-        self.object = DummyModel.objects.create()
-
-    def tearDown(self):
-        self.logout()
 
     def test_views_name_depend_on_model(self):
         view = DummyList()
@@ -829,9 +795,10 @@ class LogViewTest(BaseTest):
 
 
 class LogoutViewTest(TestCase):
-    def setUp(self):
-        self.user = User.objects.create_superuser(
-            self.__class__.__name__ + "User", "email@corp.com", "booh"
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = User.objects.create_superuser(
+            cls.__name__ + "User", "email@corp.com", "booh"
         )
 
     def test_logout_post(self):
@@ -858,6 +825,7 @@ class LogViewMapentityTest(MapEntityTest):
         # The LogEntry was created in the overridden test method before super() call
         log_entry = LogEntry.objects.latest("pk")
         dummy_pk = log_entry.object_id
+        obj_repr = log_entry.object_repr
         data = {
             "action_flag": "Addition",
             "action_time": "10/06/2022 12:40:10",
@@ -866,16 +834,16 @@ class LogViewMapentityTest(MapEntityTest):
             "id": log_entry.pk,
             "name": f'<a href="/logentry/{log_entry.pk}/">{log_entry.pk}</a>',
             "object": f'<a data-pk="{dummy_pk}" href="/dummymodel/{dummy_pk}/" >Test App | Dummy '
-            "Model <class 'object'></a>",
+            f"Model {obj_repr}</a>",
             "object_id": str(dummy_pk),
-            "object_repr": "<class 'object'>",
+            "object_repr": obj_repr,
             "user": User.objects.first().username,
         }
 
-        if django.__version__ < "5.0":
+        if django.VERSION < (5, 0):
             data["object"] = (
                 f'<a data-pk="{dummy_pk}" href="/dummymodel/{dummy_pk}/" >test_app | Dummy '
-                "Model <class 'object'></a>"
+                f"Model {obj_repr}</a>"
             )
         return data
 
@@ -893,7 +861,7 @@ class LogViewMapentityTest(MapEntityTest):
             user_id=self.user.pk,
             content_type_id=obj.get_content_type_id(),
             object_id=obj.pk,
-            object_repr=force_str(object),
+            object_repr=force_str(obj),
             action_flag=1,
         )
         super().test_api_datatables_list_for_model()
@@ -906,7 +874,7 @@ class LogViewMapentityTest(MapEntityTest):
             user_id=self.user.pk,
             content_type_id=obj.get_content_type_id(),
             object_id=obj.pk,
-            object_repr=force_str(object),
+            object_repr=force_str(obj),
             action_flag=1,
         )
         super().test_api_no_format_list_for_model()
@@ -928,9 +896,6 @@ class LogViewMapentityTest(MapEntityTest):
     def test_gpx_elevation(self):
         pass
 
-    def test_no_basic_format(self):
-        pass
-
     def test_no_basic_format_fail(self):
         pass
 
@@ -941,7 +906,7 @@ class LogViewMapentityTest(MapEntityTest):
         pass
 
 
-class LogViewMapentityTestlLiveTest(MapEntityLiveTest):
+class LogViewMapentityLiveTest(MapEntityLiveTest):
     userfactory = SuperUserFactory
     model = LogEntry
     modelfactory = DummyModelFactory
@@ -952,9 +917,7 @@ class LogViewMapentityTestlLiveTest(MapEntityLiveTest):
 
 class FilterViewTest(BaseTest):
     def setUp(self):
-        self.login()
-        self.user.is_superuser = True
-        self.user.save()
+        self.login_as_superuser()
 
     def test_mapentity_template_is_last_candidate(self):
         filterview = DummyModelFilter()
