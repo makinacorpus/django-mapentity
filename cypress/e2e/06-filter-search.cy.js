@@ -157,7 +157,9 @@ describe('DummyModel Filter and Search', () => {
         cy.wait('@dummymodelsRequest');
         cy.get('#filters-btn').should('have.class', 'btn-warning').and('not.have.class', 'btn-info');
 
-        // Reset filters
+        // Reopen filters modal and reset filters
+        cy.get('#filters-btn').click();
+        cy.get('#mainfilter.filter-form-loaded').should('be.visible');
         cy.get('#reset').click();
 
         cy.get('#id_name').should('have.value', '');

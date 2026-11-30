@@ -123,9 +123,6 @@ document.addEventListener('DOMContentLoaded', function() {
              expandDatatableHeight();
        });
 
-       // show tooltips on left menu
-        $('#entitylist .nav-link').tooltip({ placement: 'right', boundary: 'window' });
-
         // trigger a call to the format url
         document.querySelectorAll('#list-download-toolbar button').forEach(button => {
             button.addEventListener('click', function () {

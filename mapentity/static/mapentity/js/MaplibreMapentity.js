@@ -2,6 +2,46 @@ if (!window.MapEntity) window.MapEntity = {};
 
 document.addEventListener('DOMContentLoaded', function() {
 
+    // Collapsible left module sidebar toggled via logo
+    const sidebar = document.getElementById('entitylist');
+    const sidebarToggle = document.getElementById('sidebar-toggle');
+    if (sidebar && sidebarToggle) {
+        if (typeof window.jQuery !== 'undefined') {
+            window.jQuery('#entitylist .nav-link').tooltip({ placement: 'right', boundary: 'window' });
+        }
+
+        const updateSidebarTooltips = () => {
+            if (typeof window.jQuery === 'undefined') return;
+            const $links = window.jQuery('#entitylist .nav-link');
+            const isCollapsed = sidebar.classList.contains('collapsed');
+            if (isCollapsed) {
+                $links.tooltip('enable');
+            } else {
+                $links.tooltip('hide').tooltip('disable');
+            }
+        };
+
+        updateSidebarTooltips();
+
+        sidebarToggle.addEventListener('click', function(e) {
+            e.preventDefault();
+            const isCollapsed = sidebar.classList.toggle('collapsed');
+            sidebarToggle.setAttribute('aria-expanded', String(!isCollapsed));
+            try {
+                window.localStorage.setItem('mapentity-sidebar-collapsed', String(isCollapsed));
+            } catch (err) {}
+            updateSidebarTooltips();
+
+            // Resize map and layout after width transition completes
+            setTimeout(() => {
+                window.dispatchEvent(new Event('resize'));
+                if (window.map && typeof window.map.getMap === 'function' && window.map.getMap()) {
+                    window.map.getMap().resize();
+                }
+            }, 220);
+        });
+    }
+
     /**
      * Fills the maximum height of elements with the class .scrollable
      */
@@ -42,18 +82,36 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     }
 
-    // Make success/information messages disappear after a delay
+    // Make success/information messages disappear automatically after a delay (pause on hover)
     const alertBox = document.querySelector('#alert-box');
     if (alertBox) {
         const alerts = alertBox.querySelectorAll('.alert');
         alerts.forEach(function(alert) {
-            setTimeout(function() {
-                alert.style.transition = 'opacity 0.5s';
-                alert.style.opacity = '0';
-                setTimeout(function() {
-                    alert.remove();
-                }, 500);
-            }, 2000);
+            // Keep errors and warnings visible until explicitly dismissed
+            if (alert.classList.contains('alert-danger') || alert.classList.contains('alert-warning')) {
+                return;
+            }
+            let hideTimer = null;
+            const scheduleHide = (delay) => {
+                hideTimer = setTimeout(function() {
+                    alert.style.transition = 'opacity 0.4s ease, transform 0.4s ease';
+                    alert.style.opacity = '0';
+                    alert.style.transform = 'translateY(-6px)';
+                    setTimeout(function() {
+                        alert.remove();
+                    }, 400);
+                }, delay);
+            };
+            alert.addEventListener('mouseenter', function() {
+                if (hideTimer) {
+                    clearTimeout(hideTimer);
+                    hideTimer = null;
+                }
+            });
+            alert.addEventListener('mouseleave', function() {
+                scheduleHide(1500);
+            });
+            scheduleHide(4000);
         });
     }
 

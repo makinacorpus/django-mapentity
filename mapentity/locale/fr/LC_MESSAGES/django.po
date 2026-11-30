@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-07-01 08:51+0000\n"
+"POT-Creation-Date: 2026-11-30 20:48+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -93,11 +93,8 @@ msgstr "Page non trouvée"
 msgid "Internal error"
 msgstr "Erreur interne"
 
-msgid "List"
-msgstr "Liste"
-
-msgid "Add"
-msgstr "Ajouter"
+msgid "Toggle menu"
+msgstr ""
 
 msgid "Admin"
 msgstr "Admin"
@@ -110,6 +107,12 @@ msgstr "Langues"
 
 msgid "Logout"
 msgstr "Déconnexion"
+
+msgid "Modules"
+msgstr ""
+
+msgid "Add"
+msgstr "Ajouter"
 
 msgid "None"
 msgstr "Aucun(e)"
@@ -139,17 +142,20 @@ msgstr "Oui, supprimer"
 msgid "No, back to edit view"
 msgstr "Non, retour à la vue d'édition"
 
-msgid "Properties"
-msgstr "Propriétés"
+msgid "Infos"
+msgstr ""
 
-msgid "Related objects"
-msgstr "Objets liés"
+msgid "Links"
+msgstr "Liens"
 
-msgid "Attached files"
-msgstr "Fichiers liés"
+msgid "Files"
+msgstr "Fichiers"
 
-msgid "History"
-msgstr "Historique"
+msgid "Actions"
+msgstr "Actions"
+
+msgid "Download"
+msgstr "Télécharger"
 
 msgid "PDF"
 msgstr "PDF"
@@ -159,9 +165,6 @@ msgstr "ODT"
 
 msgid "DOC"
 msgstr "DOC"
-
-msgid "Actions"
-msgstr "Actions"
 
 msgid "Edit"
 msgstr "Modifier"
@@ -331,3 +334,23 @@ msgstr "Sauvegardé"
 
 msgid "At least one object must be selected"
 msgstr "AU moins un objet doit être sélectionné"
+
+#, python-format
+msgid "%(model)s \"%(object)s\" created"
+msgstr "%(model)s « %(object)s » créé(e)"
+
+#, python-format
+msgid "%(model)s \"%(object)s\" saved"
+msgstr "%(model)s « %(object)s » enregistré(e)"
+
+#, python-format
+msgid "%(model)s \"%(object)s\" deleted"
+msgstr "%(model)s « %(object)s » supprimé(e)"
+
+#, python-format
+msgid "%(count)d %(model)s deleted"
+msgstr "%(count)d %(model)s supprimé(s)"
+
+#, python-format
+msgid "%(count)d %(model)s updated"
+msgstr "%(count)d %(model)s mis à jour"

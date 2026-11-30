@@ -6,13 +6,87 @@
 
 {% block mainpanel %}
 <div class="details-panel detail col-12 col-lg-7 {{ modelname }}">
-    <h1 class="details-title">{{ object }}</h1>
-    <br/>
+    <div class="entity-header d-flex align-items-center justify-content-between">
+        <div class="entity-header-title d-flex align-items-center">
+            {% if entity %}
+            <img class="entity-header-icon" src="{% static entity.icon_big %}" alt="" />
+            {% endif %}
+            <div class="entity-title-group">
+                <a class="entity-model-link" href="{{ model.get_list_url }}">{{ objectsname }}</a>
+                <span class="entity-title-sep">/</span>
+                <h1 class="entity-title details-title mb-0" title="{{ object }}">{{ object }}</h1>
+            </div>
+        </div>
+        <div class="entity-header-actions details-actions btn-toolbar ml-auto flex-shrink-0" role="toolbar" aria-label="{% trans 'Actions' %}">
+            <div class="btn-group" role="group">
+                <div class="btn-group" role="group">
+                    <button type="button" class="btn btn-primary btn-sm dropdown-toggle" data-toggle="dropdown"
+                            aria-expanded="false" title="{% trans 'Download' %}">
+                        <i class="bi bi-download"></i>
+                    </button>
+                    <div class="dropdown-menu dropdown-menu-right">
+                        {% block download %}
+                            {% if mapentity_weasyprint %}
+                            <a class="dropdown-item" rel="noopener noreferrer" target="_blank"
+                               href="{{ object.get_document_url }}">
+                                <img src="{% static 'paperclip/fileicons/pdf.png' %}" /> {% trans "PDF" %}
+                            </a>
+                            {% else %}
+                            <a class="dropdown-item" rel="noopener noreferrer" target="_blank"
+                               href="{{ object.get_document_url }}">
+                                <i class="bi bi-file-richtext text-primary"></i> {% trans "ODT" %}
+                            </a>
+                            <a class="dropdown-item" rel="noopener noreferrer" target="_blank"
+                               href="{% url 'mapentity:convert' %}?url={{ object.get_document_url|urlencode }}&from=application/vnd.oasis.opendocument.text&to=doc">
+                                <i class="bi bi-file-word-fill text-primary"></i> {% trans "DOC" %}</a>
+                            <a class="dropdown-item" rel="noopener noreferrer" target="_blank"
+                               href="{% url 'mapentity:convert' %}?url={{ object.get_document_url|urlencode }}&from=application/vnd.oasis.opendocument.text">
+                                <i class="bi bi-file-pdf-fill text-danger"></i> {% trans "PDF" %}</a>
+                            {% endif %}
+                        {% endblock download %}
+                    </div>
+                </div>
+                <div class="btn-group" role="group">
+                    <button type="button" class="btn btn-success btn-sm dropdown-toggle" data-toggle="dropdown"
+                            aria-expanded="false" title="{% trans 'Actions' %}">
+                        <i class="bi bi-gear"></i>
+                    </button>
+                    <div class="dropdown-menu dropdown-menu-right">
+                        {% block buttons_before_action %}
+                        {% endblock %}
+                        {% if can_edit %}
+                        <a class="dropdown-item" href="{{ object.get_update_url }}">
+                            <i class="bi bi-pencil-square text-primary"></i> {% trans "Edit" %}</a>
+                        {% else %}
+                        <div class="dropdown-item-text" title="{% trans 'You have not permission to edit this object.' %}">
+                            <i class="bi bi-pencil-square"></i> {% trans "Edit" %}
+                        </div>
+                        {% endif %}
+                        {% if can_add and model.can_duplicate %}
+                        <form action="{{ object.get_duplicate_url }}"
+                              method="post">{% csrf_token %}
+                            <button class="dropdown-item" type="submit"><i
+                                    class="bi bi-copy text-warning"></i> {% trans "Duplicate" %}
+                            </button>
+                        </form>
+                        {% else %}
+                        <div class="dropdown-item-text" title="{% trans 'You have not permission to duplicate this object.' %}">
+                          <i class="bi bi-copy"></i> {% trans "Duplicate" %}
+                        </div>
+                        {% endif %}
+
+                        {% block buttons_after_action %}
+                        {% endblock %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
     <div class="tabbable">
-        <ul class="nav nav-tabs nav-fill">
+        <ul class="nav nav-tabs">
             <li class="nav-item">
                 <a id="tab-properties" class="nav-link active" href="#properties" data-toggle="tab">
-                    <i class="bi bi-list-task"></i> <span class="d-none d-sm-inline">{% trans "Properties" %}</span>
+                    <i class="bi bi-list-task"></i> <span class="d-none d-sm-inline">{% trans "Infos" %}</span>
                     {% smart_include "propertiestab" %}
                 </a>
             </li>
@@ -21,7 +95,7 @@
             <li class="nav-item">
                 <a class="nav-link" id="tab-related-objects" href="#related-objects" data-toggle="tab">
                     <i class="bi-grid"></i>
-                    <span class="d-none d-sm-inline">{% trans "Related objects" %}</span>
+                    <span class="d-none d-sm-inline">{% trans "Links" %}</span>
                 </a>
             </li>
             {% endblock related_objects_tab_nav %}
@@ -33,7 +107,7 @@
             <li class="nav-item">
                 <a id="tab-attachments" class="nav-link" href="#attachments" data-toggle="tab"><i
                         class="bi bi-files"></i>
-                    <span class="d-none d-sm-inline">{% trans "Attached files" %} ({{ object.attachments.count }})</span></a>
+                    <span class="d-none d-sm-inline">{% trans "Files" %} ({{ object.attachments.count }})</span></a>
             </li>
             {% endblock %}
 
@@ -44,71 +118,10 @@
             <li class="nav-item">
                 <a id="tab-history" class="nav-link" href="#history" data-toggle="tab"><i
                         class="bi bi-clock-history"></i>
-                    <span class="d-none d-sm-inline">{% trans "History" %}</span></a>
+                    <span class="d-none d-sm-inline">{% trans "Logbook" %}</span></a>
             </li>
             {% endif %}
-
-            <li class="nav-item dropdown">
-                <a class="nav-link dropdown-toggle bg-primary text-white" data-toggle="dropdown" href="#"
-                   role="button" aria-expanded="false">
-                    <i class="bi bi-download"></i>
-                </a>
-                <div class="dropdown-menu">
-                    {% block download %}
-                        {% if mapentity_weasyprint %}
-                        <a class="dropdown-item" rel="noopener noreferrer" target="_blank"
-                           href="{{ object.get_document_url }}">
-                            <img src="{% static 'paperclip/fileicons/pdf.png' %}" /> {% trans "PDF" %}
-                        </a>
-                        {% else %}
-                        <a class="dropdown-item" rel="noopener noreferrer" target="_blank"
-                           href="{{ object.get_document_url }}">
-                            <i class="bi bi-file-richtext text-primary"></i> {% trans "ODT" %}
-                        </a>
-                        <a class="dropdown-item" rel="noopener noreferrer" target="_blank"
-                           href="{% url 'mapentity:convert' %}?url={{ object.get_document_url|urlencode }}&from=application/vnd.oasis.opendocument.text&to=doc">
-                            <i class="bi bi-file-word-fill text-primary"></i> {% trans "DOC" %}</a>
-                        <a class="dropdown-item" rel="noopener noreferrer" target="_blank"
-                           href="{% url 'mapentity:convert' %}?url={{ object.get_document_url|urlencode }}&from=application/vnd.oasis.opendocument.text">
-                            <i class="bi bi-file-pdf-fill text-danger"></i> {% trans "PDF" %}</a>
-                        {% endif %}
-                    {% endblock download %}
-                </div>
-            </li>
-            <li class="nav-item dropdown">
-                <a class="nav-link dropdown-toggle bg-success text-white" data-toggle="dropdown" href="#"
-                   role="button" aria-expanded="false" title="{% trans 'Actions' %}">
-                    <i class="bi bi-gear"></i>
-                </a>
-                <div class="dropdown-menu">
-                    {% block buttons_before_action %}
-                    {% endblock %}
-                    {% if can_edit %}
-                    <a class="dropdown-item" href="{{ object.get_update_url }}">
-                        <i class="bi bi-pencil-square text-primary"></i> {% trans "Edit" %}</a>
-                    {% else %}
-                    <div class="dropdown-item-text" title="{% trans 'You have not permission to edit this object.' %}">
-                        <i class="bi bi-pencil-square"></i> {% trans "Edit" %}
-                    </div>
-                    {% endif %}
-                    {% if can_add and model.can_duplicate %}
-                    <form action="{{ object.get_duplicate_url }}"
-                          method="post">{% csrf_token %}
-                        <button class="dropdown-item" type="submit"><i
-                                class="bi bi-copy text-warning"></i> {% trans "Duplicate" %}
-                        </button>
-                    </form>
-                    {% else %}
-                    <div class="dropdown-item-text" title="{% trans 'You have not permission to duplicate this object.' %}">
-                      <i class="bi bi-copy"></i> {% trans "Duplicate" %}
-                    </div>
-                    {% endif %}
-
-                    {% block buttons_after_action %}
-                    {% endblock %}
-                </div>
-            </li>
-    </ul>
+        </ul>
 
         <div class="tab-content scrollable">
             <div id="properties" class="tab-pane active show">

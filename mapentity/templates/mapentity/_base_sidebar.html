@@ -1,0 +1,42 @@
+{% load static i18n %}
+
+<nav id="entitylist" class="bg-light sidebar" aria-label="{% trans 'Modules' %}">
+    <div class="sidebar-sticky">
+        <ul class="nav flex-column">
+            {% for entity in allowed_entities %}
+                {% if entity.menu %}
+                    <li class="nav-item d-flex align-items-center {% if entity.modelname == modelname %}active{% endif %}">
+                        <a class="nav-link d-flex align-items-center flex-grow-1 {% if entity.modelname == modelname %}active{% endif %}"
+                           href="{% url entity.url_list %}"
+                           title="{{ entity.label }}">
+                            <img class="entitylist-icon" src="{% static entity.icon_big %}" alt="{{ entity.label }}"/>
+                            <span class="entitylist-label">{{ entity.label }}</span>
+                        </a>
+                        <a title="{% trans 'Add' %} {{ entity.label }}"
+                           href="{% url entity.url_add %}"
+                           class="btn btn-success btn-sm entitylist-add-btn">
+                            <i class="bi bi-plus"></i>
+                        </a>
+                    </li>
+                {% endif %}
+            {% endfor %}
+        </ul>
+    </div>
+</nav>
+<script>
+    (function () {
+        try {
+            var sidebar = document.getElementById('entitylist');
+            var toggle = document.getElementById('sidebar-toggle');
+            var saved = window.localStorage.getItem('mapentity-sidebar-collapsed');
+            var isMobile = window.innerWidth < 768;
+            var collapsed = saved === null ? isMobile : saved === 'true';
+            if (sidebar && collapsed) {
+                sidebar.classList.add('collapsed');
+                if (toggle) {
+                    toggle.setAttribute('aria-expanded', 'false');
+                }
+            }
+        } catch (e) {}
+    })();
+</script>

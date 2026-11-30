@@ -1,7 +1,6 @@
 class MaplibreMapentityTogglableFilter {
     constructor() {
         this.button = document.getElementById('filters-btn');
-        this.button.setAttribute('type', 'button');
         this.fields = {};
         this.visible = false;
         this.loaded_form = false;
@@ -11,36 +10,61 @@ class MaplibreMapentityTogglableFilter {
             return;
         }
 
-        this.initPopover();
+        this.button.setAttribute('type', 'button');
+
+        this.initModal();
+        this.initHoverPopover();
         this.initEventListeners();
     }
 
-    initPopover() {
+    initModal() {
         if (typeof $ === 'undefined') {
-            console.error('jQuery not available for popover');
+            console.error('jQuery not available for modal');
             return;
         }
 
-        const popoverEl = document.getElementById('filters-popover');
-        const hoverEl = document.getElementById('filters-hover');
-
-        if (!popoverEl || !hoverEl) {
-            console.error('Popover elements not found');
+        const modalEl = document.getElementById('filters-modal');
+        if (!modalEl) {
+            console.error('Filters modal element not found');
             return;
         }
 
-        this.popover = $('#filters-popover').popover({
-            placement: 'bottom',
-            html: true,
-            content: '',
-            title: 'useless',
+        // Move modal to document.body to avoid stacking context issues
+        if (modalEl.parentElement !== document.body) {
+            document.body.appendChild(modalEl);
+        }
+
+        this.modal = $(modalEl);
+        this.modal.modal({
+            show: false,
+            focus: false,
         });
 
-        this.hover = $('#filters-hover').popover({
+        this.modal.on('show.bs.modal', () => {
+            this.visible = true;
+            this.hideinfo();
+        });
+
+        this.modal.on('hidden.bs.modal', () => {
+            this.visible = false;
+        });
+    }
+
+    initHoverPopover() {
+        if (typeof $ === 'undefined' || !this.button) {
+            return;
+        }
+
+        this.hover = $(this.button).popover({
             placement: 'bottom',
+            fallbackPlacement: ['bottom', 'top', 'left', 'right'],
+            trigger: 'manual',
+            container: 'body',
+            boundary: 'viewport',
             html: true,
+            template: '<div class="popover filters-summary-popover" role="tooltip"><div class="arrow"></div><h3 class="popover-header"></h3><div class="popover-body"></div></div>',
             content: () => this.infos(),
-            title: tr("Current criteria"),
+            title: () => tr("Current criteria"),
         });
     }
 
@@ -56,9 +80,9 @@ class MaplibreMapentityTogglableFilter {
             this.toggle();
         });
 
-        const closeBtn = document.getElementById('filters-close');
-        if (closeBtn) {
-            closeBtn.addEventListener('click', () => this.toggle());
+        const filterBtn = document.getElementById('filter');
+        if (filterBtn) {
+            filterBtn.addEventListener('click', () => this.hide());
         }
 
         this.attachFieldEvents();
@@ -77,33 +101,6 @@ class MaplibreMapentityTogglableFilter {
                 element.addEventListener('change', () => this.setfield(element));
             });
         }
-    }
-
-    /**
-     *  Accessor to get the popover's tip element
-     * @returns {jQuery|HTMLElement|*|null}
-     */
-    tip() {
-        try {
-            if (this.popover && this.popover.length > 0) {
-                const popoverData = this.popover.data('bs.popover');
-                if (popoverData) {
-                    if (popoverData.tip) {
-                        return $(popoverData.tip);
-                    }
-                    if (typeof popoverData.getTipElement === 'function') {
-                        return $(popoverData.getTipElement());
-                    }
-                }
-            }
-            const domTip = document.querySelector('.popover');
-            if (domTip) {
-                return $(domTip);
-            }
-        } catch (error) {
-            console.error('Error getting popover tip:', error);
-        }
-        return null;
     }
 
     /**
@@ -195,7 +192,7 @@ class MaplibreMapentityTogglableFilter {
             // Attach events to buttons and fields
             this._attachFormEvents(sync, newMainFilter);
 
-            // Managing Multiple Selects with Chosen
+            // Managing Multiple Selects
             this._setupSelects(newMainFilter);
 
             // Rearrange the right filters
@@ -206,12 +203,15 @@ class MaplibreMapentityTogglableFilter {
 
             this.loaded_form = true;
 
-            if (callback){
+            if (callback) {
                 await callback.apply();
             }
 
             // Force Select2 initialization on non-autocomplete fields
-            $('#mainfilter select:not([data-autocomplete-light-function])').select2({allowClear: true, theme: 'bootstrap4'});
+            $('#mainfilter select:not([data-autocomplete-light-function])').select2({
+                allowClear: true,
+                theme: 'bootstrap4',
+            });
 
             // Initialize DAL autocomplete fields if present
             if (window.__dal__initialize) {
@@ -224,15 +224,6 @@ class MaplibreMapentityTogglableFilter {
             newMainFilter.querySelectorAll('select, input').forEach(element => {
                 this.setfield(element);
             });
-
-            // Adjust popover width based on the newly loaded full form
-            const tip = this.tip();
-            if (tip && tip.length > 0) {
-                const formWidth = $(newMainFilter).outerWidth();
-                if (formWidth > 0) {
-                    tip.width(formWidth);
-                }
-            }
 
         } catch (error) {
             console.error('Error loading filter form:', error);
@@ -247,11 +238,14 @@ class MaplibreMapentityTogglableFilter {
      * @private
      */
     _attachFormEvents(mapsync, newMainFilter) {
-        const filterBtn = document.getElementById('filter');
-        const resetBtn = document.getElementById('reset');
+        const filterBtn = newMainFilter.querySelector('#filter');
+        const resetBtn = newMainFilter.querySelector('#reset');
 
         if (filterBtn && mapsync?._onFormSubmit) {
-            filterBtn.addEventListener('click', (e) => mapsync._onFormSubmit(e));
+            filterBtn.addEventListener('click', (e) => {
+                mapsync._onFormSubmit(e);
+                this.hide();
+            });
         }
 
         if (resetBtn && mapsync?._onFormReset) {
@@ -275,7 +269,6 @@ class MaplibreMapentityTogglableFilter {
      * @private
      */
     _setupSelects(newMainFilter) {
-
         const multipleSelects = newMainFilter.querySelectorAll('select[multiple]');
 
         multipleSelects.forEach(select => {
@@ -333,16 +326,14 @@ class MaplibreMapentityTogglableFilter {
     }
 
     /**
-     * Display the information popover (hover) if the main popover is not visible
+     * Display the information popover (hover) if the modal is not visible
      */
     showinfo() {
-
         if (this.visible) {
             return;
         }
 
         if (!this.hover) {
-            console.warn('Hover popover not initialized');
             return;
         }
 
@@ -371,15 +362,18 @@ class MaplibreMapentityTogglableFilter {
      * @returns {string}
      */
     infos() {
-        if (Object.keys(this.fields).length === 0) {
-            return "<p>" + tr("No filter") + "</p>";
+        const entries = Object.values(this.fields);
+        if (entries.length === 0) {
+            return `<p class="mb-0 text-muted">${this._escapeHtml(tr("No filter"))}</p>`;
         }
 
-        return Object.values(this.fields).map(f => {
+        const items = entries.map(f => {
             const safeValue = this._escapeHtml(f.value);
             const safeLabel = this._escapeHtml(f.label);
-            return `<p><span class="filter-info">${safeLabel}</span>: ${safeValue}</p>`;
+            return `<li><span class="filter-info">${safeLabel}</span> : ${safeValue}</li>`;
         }).join('');
+
+        return `<ul class="list-unstyled mb-0">${items}</ul>`;
     }
 
     /**
@@ -401,137 +395,41 @@ class MaplibreMapentityTogglableFilter {
     }
 
     /**
-     * Flip the filter popover display
+     * Show the filter modal
+     */
+    show() {
+        if (!this.modal) {
+            console.warn('Filters modal not initialized');
+            return;
+        }
+        this.hideinfo();
+        this.modal.modal('show');
+    }
+
+    /**
+     * Hide the filter modal
+     */
+    hide() {
+        if (!this.modal) {
+            return;
+        }
+        this.modal.modal('hide');
+    }
+
+    /**
+     * Toggle the filter modal display
      */
     toggle() {
-        if (!this.popover) {
-            console.warn('Popover not initialized');
+        if (!this.modal) {
+            console.warn('Filters modal not initialized');
             return;
         }
 
         if (this.visible) {
-            this._hidePopover();
+            this.hide();
         } else {
-            this._showPopover();
+            this.show();
         }
-
-        this.visible = !this.visible;
-    }
-
-    /**
-     * Show filter popover
-     * @private
-     */
-    _showPopover() {
-
-        this.hideinfo();
-
-        if (!this.popover) {
-            console.error('Popover not initialized');
-            return;
-        }
-
-        try {
-            this.popover.popover('show');
-
-            setTimeout(() => {
-                const tip = this.tip();
-                if (tip && tip.length > 0) {
-                    this.setupPopoverContent();
-                    this.attachOutsideClickListener();
-                } else {
-                    console.error('Popover tip still not found after show');
-                }
-            }, 100);
-
-        } catch (error) {
-            console.error('Error showing popover:', error);
-        }
-    }
-
-    /**
-     * Hide filter popover
-     * @private
-     */
-    _hidePopover() {
-        const tip = this.tip();
-
-        if (tip && tip.length > 0) {
-            const panel = tip.find('#filters-panel');
-            const wrapper = document.getElementById('filters-wrapper');
-            if (panel.length > 0 && wrapper) {
-                wrapper.appendChild(panel[0]);
-            }
-        }
-
-        try {
-            this.popover.popover('hide');
-        } catch (error) {
-            console.error('Error hiding popover:', error);
-        }
-
-        this.removeOutsideClickListener();
-    }
-
-    setupPopoverContent() {
-        const tip = this.tip();
-        if (!tip || tip.length === 0) {
-            console.warn('Popover tip not found for setup');
-            return;
-        }
-
-        try {
-            tip.empty().append('<div class="arrow"/>');
-
-            // Move the wrapper panel to the tip
-            const panel = $('#filters-wrapper #filters-panel');
-            if (panel.length > 0) {
-                tip.append(panel.detach());
-
-                // Adjust width based on form
-                const form = panel.find('form');
-                if (form.length > 0) {
-                    const formWidth = form.outerWidth();
-                    tip.width(formWidth);
-                }
-            } else {
-                console.warn('Filters panel not found in wrapper');
-            }
-        } catch (error) {
-            console.error('Error setting up popover content:', error);
-        }
-    }
-
-    /**
-     * Attach an event listener for clicks outside the popover
-     */
-    attachOutsideClickListener() {
-
-        $(document).on('click.filtersOutside', (e) => {
-            const tip = this.tip();
-            const target = e.target;
-
-            if (!tip || tip.length === 0) return;
-
-            // Ignore clicks within select2 dropdowns or datepickers attached to body
-            if ($(target).closest('.select2-container, .select2-dropdown, .datepicker').length > 0) {
-                return;
-            }
-
-            const isOutsideTip = tip.has(target).length === 0 && !tip.is(target);
-            const isOutsideButton = !this.button.contains(target);
-
-            if (isOutsideTip && isOutsideButton) {
-                this.toggle();
-            }
-        });
-    }
-
-    /**
-     * Remove event listener for clicks outside the popover
-     */
-    removeOutsideClickListener() {
-        $(document).off('click.filtersOutside');
     }
 
     /**
@@ -551,6 +449,8 @@ class MaplibreMapentityTogglableFilter {
         // Logic for different field types
         if ($field.is('input[type=hidden]')) {
             set = false;
+        } else if ($field.is('input[type=checkbox], input[type=radio]')) {
+            set = field.checked;
         } else if ($field.is('select[multiple]')) {
             set = val !== null && val.length > 0 && !(val.length === 1 && val[0] === '');
         } else if ($field.is('select')) {

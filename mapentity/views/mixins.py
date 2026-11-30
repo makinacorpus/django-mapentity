@@ -22,6 +22,7 @@ from ..filters import MapEntityFilterSet
 from ..forms import MapEntityForm
 from ..registry import registry
 from ..serializers import json_django_dumps
+from ..settings import app_settings
 
 logger = logging.getLogger(__name__)
 
@@ -97,12 +98,23 @@ class ModelViewMixin:
 
         model = self.get_model()
         if model:
+            modelname = model._meta.object_name.lower()
             context["model"] = model
             context["appname"] = model._meta.app_label.lower()
             context["app_verbose_name"] = model._meta.app_config.verbose_name
-            context["modelname"] = model._meta.object_name.lower()
+            context["modelname"] = modelname
             context["objectname"] = model._meta.verbose_name
             context["objectsname"] = model._meta.verbose_name_plural
+            if model in registry.registry:
+                context["entity"] = registry.registry[model]
+            map_styles = app_settings.get("MAP_STYLES", {})
+            style = map_styles.get(modelname) or map_styles.get("others", {})
+            color = style.get("color") if isinstance(style, dict) else None
+            if not isinstance(color, str):
+                color = style.get("default_color") if isinstance(style, dict) else None
+            if not isinstance(color, str):
+                color = "#007bff"
+            context["entity_color"] = color
         return context
 
 

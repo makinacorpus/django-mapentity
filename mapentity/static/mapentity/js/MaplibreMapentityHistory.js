@@ -134,16 +134,9 @@ class MaplibreMapentityHistory {
             infos = JSON.parse(defaultInfos);
         }
 
-        if (infos.model) {
-            const dropdownParent = document.querySelector('#entitylist-dropdown')?.parentElement;
-            if (dropdownParent && dropdownParent.tagName.toLowerCase() === 'li') {
-                dropdownParent.classList.add(infos.model);
-            }
-        }
-
         if (typeof $ !== 'undefined') {
             try {
-                $('#historylist a').tooltip({'placement': 'bottom'});
+                $('#historylist a').tooltip({ placement: 'bottom', boundary: 'viewport' });
             } catch (e) {
                 console.warn('Bootstrap tooltip initialization failed:', e);
             }
@@ -154,75 +147,17 @@ class MaplibreMapentityHistory {
         document.querySelectorAll('#historylist button.close').forEach(button => {
             button.addEventListener('click', (e) => {
                 e.preventDefault();
+                e.stopPropagation();
                 const link = button.closest('a');
+                if (typeof $ !== 'undefined' && link) {
+                    $(link).tooltip('dispose');
+                }
                 const path = link?.getAttribute('href');
                 if (path) {
                     this.remove(path);
                 }
             });
         });
-
-        document.querySelectorAll('#historylist a').forEach(link => {
-            const closeButton = link.querySelector('.close');
-            const contentElement = link.querySelector('.content');
-
-            // Use hoverIntent if available (via jQuery), otherwise fallback to regular events
-            if (typeof $ !== 'undefined' && typeof $(link).hoverIntent === 'function') {
-                $(link).hoverIntent(
-                    () => this._onHoverIn(link, closeButton, contentElement),
-                    () => this._onHoverOut(link, closeButton, contentElement)
-                );
-            } else {
-                // Fallback to regular hover events
-                if (typeof $ === 'undefined') {
-                    console.warn('hoverIntent plugin not available, using regular hover events');
-                }
-                
-                link.addEventListener('mouseenter', () => {
-                    this._onHoverIn(link, closeButton, contentElement);
-                });
-
-                link.addEventListener('mouseleave', () => {
-                    this._onHoverOut(link, closeButton, contentElement);
-                });
-            }
-        });
-    }
-
-    /**
-     * Ensures hover management to display the original text and the close button.
-     * @param link {HTMLElement} - The link element the user is hovering over.
-     * @param closeButton {HTMLElement} - The close button associated with the link.
-     * @param contentElement {HTMLElement} - The content element whose text needs to be modified.
-     * @private
-     */
-    _onHoverIn(link, closeButton, contentElement) {
-        if (closeButton) {
-            closeButton.classList.remove('d-none');
-        }
-        if (contentElement) {
-            link.dataset.originalText = contentElement.textContent;
-            const title = link.dataset.originalTitle;
-            if (title) {
-                contentElement.textContent = title;
-            }
-        }
-    }
-
-    /**
-     * Ensures hover out management to restore the original text and hide the close button.
-     * @param link {HTMLElement} - The link element the user hovers out of.
-     * @param closeButton {HTMLElement} - The close button associated with the link.
-     * @param contentElement {HTMLElement} - The content element whose text should be restored.
-     * @private
-     */
-    _onHoverOut(link, closeButton, contentElement) {
-        if (contentElement && link.dataset.originalText) {
-            contentElement.textContent = link.dataset.originalText;
-        }
-        if (closeButton) {
-            closeButton.classList.add('d-none');
-        }
     }
 }
 

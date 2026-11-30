@@ -3,12 +3,9 @@
 <!DOCTYPE html>
 <html lang="{{ LANGUAGE_CODE }}">
     <head>
-
         <link rel="stylesheet" href="{% static 'mapentity/dist/mapentity.css' %}"/>
-
         <!-- version {{ VERSION }} -->
         {% block head %}
-
             <title>{% block title %}{{ TITLE }}{% endblock title %}</title>
             <meta name="viewport" content="width=device-width,initial-scale=1">
             <meta name="referrer" content="strict-origin-when-cross-origin">
@@ -18,18 +15,12 @@
             {% compress css %}
                 <style>
                     {% for entity in allowed_entities %}
-                        .list-panel.{{ entity.modelname }},
-                        .form-panel.{{ entity.modelname }},
-                        .details-panel.{{ entity.modelname }} {
-                            background-image: url({% static entity.icon_big %});
-                        }
                         li.history.{{ entity.modelname }} > a,
                         li.history.{{ entity.modelname }} button:first-child {
-                            background: url({% static entity.icon_small %}) no-repeat;
-                            background-position: left center;
-                        }
-                        .nav-item.{{ entity.modelname }} .btn-list {
-                            background-image: url({% static entity.icon_big %});
+                            background-image: url({% static entity.icon_small %});
+                            background-repeat: no-repeat;
+                            background-position: 0.5rem center;
+                            background-size: 16px 16px;
                         }
                     {% endfor %}
 
@@ -57,6 +48,7 @@
           data-modelname="{{ modelname }}"
           data-objectsname="{{ objectsname }}"
           data-pk="{{ object.pk }}"
+          style="--entity-color: {{ entity_color|default:'#007bff' }};"
           class="{% block body_classes %}{% endblock %}">
 
         {% block content %}
@@ -64,26 +56,38 @@
                 {% include "mapentity/_base_navbar.html" %}
             {% endblock navbar %}
 
-            {% block container %}
-                <div id="container" class="container-fluid {% if MAP_BACKGROUND_FOGGED %}map-fogged{% endif %}">
+            {% if messages %}
+                <div id="alert-box" aria-live="polite" aria-atomic="true">
+                    {% for message in messages %}
+                        <div class="alert {{ message.tags }} alert-dismissible fade show d-flex align-items-center" role="alert">
+                            <i class="alert-icon bi {% if 'alert-success' in message.tags %}bi-check-circle-fill{% elif 'alert-danger' in message.tags %}bi-exclamation-triangle-fill{% elif 'alert-warning' in message.tags %}bi-exclamation-circle-fill{% else %}bi-info-circle-fill{% endif %} mr-2"></i>
+                            <span class="alert-message flex-grow-1">{{ message }}</span>
+                            <button type="button" class="close" data-dismiss="alert" aria-label="{% trans 'Close' %}">
+                                <span aria-hidden="true">&times;</span>
+                            </button>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% endif %}
 
-                    {% if messages %}
-                        {% for message in messages %}
-                            <div class="alert {{ message.tags }} alert-dismissible fade show" role="alert">
-                                {{ message }}
-                                <button type="button" class="close" data-dismiss="alert" aria-label="Close">
-                                    <span aria-hidden="true">&times;</span>
-                                </button>
-                            </div>
-                        {% endfor %}
+            <div id="layout-wrapper">
+                {% block sidebar %}
+                    {% if request.user.is_authenticated %}
+                        {% include "mapentity/_base_sidebar.html" %}
                     {% endif %}
+                {% endblock sidebar %}
 
-                    <div id="mainpanel" class="row">
-                        {% block mainpanel %}
-                        {% endblock mainpanel %}
-                    </div><!--/row-->
-                </div><!--/container-->
-            {% endblock container %}
+                <div id="page-content-wrapper">
+                    {% block container %}
+                        <div id="container" class="container-fluid {% if MAP_BACKGROUND_FOGGED %}map-fogged{% endif %}">
+                            <div id="mainpanel" class="row">
+                                {% block mainpanel %}
+                                {% endblock mainpanel %}
+                            </div><!--/row-->
+                        </div><!--/container-->
+                    {% endblock container %}
+                </div><!--/page-content-wrapper-->
+            </div><!--/layout-wrapper-->
         {% endblock content %}
 
         {% block extrabody %}
