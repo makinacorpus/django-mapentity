@@ -4,6 +4,9 @@ else
   docker_compose=docker-compose
 endif
 
+NODE_VERSION ?= $(shell tr -d '[:space:]' < .nvmrc)
+export NODE_VERSION
+
 -include Makefile.perso.mk
 
 ###########################

@@ -40,6 +40,12 @@ jobs:
         run: |
           ruff format --check mapentity test_project
 
+      - name: Check .nvmrc and Dockerfile Node version are in sync
+        run: |
+          NODE_VERSION=$(tr -d '[:space:]' < .nvmrc)
+          grep -qx "ARG NODE_VERSION=${NODE_VERSION}" Dockerfile
+          grep -q "NODE_VERSION: \${NODE_VERSION:-${NODE_VERSION}}" docker-compose.yml
+
   test:
     runs-on: ubuntu-latest
     permissions:
