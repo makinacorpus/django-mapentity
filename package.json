@@ -17,7 +17,7 @@
     "@mapbox/togeojson": "0.16.2",
     "@ttskch/select2-bootstrap4-theme": "1.5.2",
     "@turf/turf": "7.3.5",
-    "bootstrap": "4.6.0",
+    "bootstrap": "^4.6.2",
     "bootstrap-datepicker": "1.9.0",
     "bootstrap-icons": "1.13.1",
     "datatables.net": "2.3.6",
