@@ -11,7 +11,7 @@ import '@ttskch/select2-bootstrap4-theme/dist/select2-bootstrap4.css';
 import '../mapentity/static/mapentity/css/style.css';
 
 // Head JS libraries exposed globally before body / extrahead scripts run
-import 'jquery/jquery.js';
+import jQuery from 'jquery';
 import Popper from 'popper.js';
 import * as maplibregl from 'maplibre-gl';
 import * as turf from '@turf/turf';
@@ -26,6 +26,7 @@ if (workerUrl) {
   maplibregl.setWorkerUrl(workerUrl);
 }
 
+window.jQuery = window.$ = jQuery;
 window.Popper = Popper;
 window.maplibregl = maplibregl;
 window.turf = turf;
