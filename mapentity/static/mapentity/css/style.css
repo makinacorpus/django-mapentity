@@ -286,7 +286,9 @@ body > nav.navbar .navbar-nav {
 
 @media (max-width: 767.98px) {
     .map-panel {
+        position: relative;
         height: 350px;
+        margin-top: 1rem;
     }
 }
 
