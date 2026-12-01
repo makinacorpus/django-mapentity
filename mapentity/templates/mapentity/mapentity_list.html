@@ -23,12 +23,12 @@
         <div id="panelleft" class="col-12 col-md-6 d-flex p-0">
             <div id="list-panel">
 
-                <div class="entity-header btn-toolbar d-flex align-items-center justify-content-between" role="toolbar" aria-label="">
+                <div class="entity-header btn-toolbar d-flex flex-nowrap align-items-center justify-content-between" role="toolbar" aria-label="">
                     <div class="entity-header-title d-flex align-items-center">
                         {% if entity %}
                         <img class="entity-header-icon" src="{% static entity.icon_big %}" alt="" />
                         {% endif %}
-                        {% block list_title %}<h3 class="entity-title list-title mb-0">{{ objectsname }} <span id="nbresults" class="badge badge-secondary"></span></h3>{% endblock %}
+                        {% block list_title %}<h3 class="entity-title list-title mb-0" title="{{ objectsname }}">{{ objectsname }}</h3><span id="nbresults" class="badge badge-secondary flex-shrink-0"></span>{% endblock %}
                     </div>
                     <div class="entity-header-actions btn-group ml-auto flex-shrink-0" role="group">
                     {% smart_include "preactions" %}
@@ -49,7 +49,7 @@
                                         title="{% trans "Access to the requested resource is restricted" %}"
                                         disabled
                                     {% endif %}>
-                                <i class="bi bi-gear-fill"></i> <span class="d-none d-sm-inline">{% trans "Actions" %}</span>
+                                <i class="bi bi-gear-fill"></i> <span class="d-none d-lg-inline">{% trans "Actions" %}</span>
                             </button>
                             <div class="dropdown-menu dropdown-menu-right" aria-labelledby="btn-batch-editing">
                                 {% block actions %}{% endblock %}
@@ -75,8 +75,9 @@
                         {% endblock actionsbutton %}
                     {% endblock mainactions %}
                     {% smart_include "listactions" %}
-                    {% include "mapentity/_mapentity_list_filter.html" %}
                     </div>
+                    {% include "mapentity/_mapentity_list_filter.html" %}
+
 
                 </div>
 

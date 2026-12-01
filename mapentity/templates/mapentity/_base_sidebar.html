@@ -1,6 +1,6 @@
 {% load static i18n %}
 
-<nav id="entitylist" class="bg-light sidebar" aria-label="{% trans 'Modules' %}">
+<nav id="entitylist" class="bg-light sidebar collapsed" aria-label="{% trans 'Modules' %}">
     <div class="sidebar-sticky">
         <ul class="nav flex-column">
             {% for entity in allowed_entities %}
@@ -23,20 +23,3 @@
         </ul>
     </div>
 </nav>
-<script>
-    (function () {
-        try {
-            var sidebar = document.getElementById('entitylist');
-            var toggle = document.getElementById('sidebar-toggle');
-            var saved = window.localStorage.getItem('mapentity-sidebar-collapsed');
-            var isMobile = window.innerWidth < 768;
-            var collapsed = saved === null ? isMobile : saved === 'true';
-            if (sidebar && collapsed) {
-                sidebar.classList.add('collapsed');
-                if (toggle) {
-                    toggle.setAttribute('aria-expanded', 'false');
-                }
-            }
-        } catch (e) {}
-    })();
-</script>

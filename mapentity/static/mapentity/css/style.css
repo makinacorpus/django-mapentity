@@ -218,6 +218,19 @@ body {
 
 body > nav.navbar {
     flex-shrink: 0;
+    max-width: 100%;
+}
+
+body > nav.navbar .navbar-brand,
+body > nav.navbar .navbar-text,
+body > nav.navbar .navbar-nav {
+    flex-shrink: 0;
+    white-space: nowrap;
+}
+
+#navbarSupportedContent {
+    min-width: 0;
+    max-width: 100%;
 }
 
 #layout-wrapper {
@@ -272,9 +285,134 @@ body > nav.navbar {
 }
 
 @media (max-width: 767.98px) {
-    .map-panel {
-        height: 350px;
+    body:not(.screamshot)[data-viewname="list"] {
+        height: 100vh;
+        height: 100dvh;
+        overflow: hidden;
     }
+
+    body:not(.screamshot)[data-viewname="list"] #page-content-wrapper > #container:not(.list-container) {
+        flex: 0 0 auto;
+    }
+
+    body:not(.screamshot)[data-viewname="list"] #page-content-wrapper > .list-container {
+        flex: 1 1 auto;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+    }
+
+    body:not(.screamshot)[data-viewname="list"] .list-container > #mainpanel,
+    body:not(.screamshot)[data-viewname="list"] #panelleft,
+    body:not(.screamshot)[data-viewname="list"] #list-panel {
+        flex: 1 1 auto;
+        min-height: 0;
+        height: 100%;
+    }
+
+    body:not(.screamshot)[data-viewname="list"] #objects-list_wrapper {
+        min-height: 0;
+    }
+
+    body:not(.screamshot)[data-viewname="list"] .table-responsive {
+        flex: 1 1 auto;
+        min-height: 0;
+        height: auto;
+    }
+
+    body:not(.mobile-map-open):not(.screamshot)[data-viewname="list"] #panelright,
+    body:not(.mobile-map-open):not(.screamshot)[data-viewname="detail"] .map-panel {
+        display: none !important;
+    }
+
+    body:not(.screamshot)[data-viewname="list"] #list-panel,
+    body:not(.screamshot)[data-viewname="detail"] .details-panel {
+        padding-bottom: 4.5rem;
+    }
+
+    body.mobile-map-open {
+        height: 100vh;
+        height: 100dvh;
+        overflow: hidden;
+    }
+
+    body.mobile-map-open[data-viewname="list"] #page-content-wrapper > #container:not(.list-container) {
+        display: none;
+    }
+
+    body.mobile-map-open[data-viewname="list"] #panelleft,
+    body.mobile-map-open[data-viewname="detail"] .details-panel {
+        display: none !important;
+    }
+
+    body.mobile-map-open[data-viewname="detail"] #page-content-wrapper > #container,
+    body.mobile-map-open[data-viewname="list"] #page-content-wrapper > .list-container,
+    body.mobile-map-open #mainpanel,
+    body.mobile-map-open #panelright,
+    body.mobile-map-open .map-panel {
+        flex: 1 1 auto;
+        min-height: 0;
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+    }
+
+    .map-panel {
+        position: relative;
+        height: 350px;
+        margin-top: 1rem;
+    }
+
+    body.mobile-map-open .map-panel {
+        height: 100%;
+        margin-top: 0;
+    }
+
+    body.mobile-map-open #detailmap {
+        flex: 1 1 auto;
+        height: 100%;
+    }
+}
+
+#mobile-map-toggle {
+    position: fixed;
+    bottom: 1.25rem;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 1030;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.55rem 1.25rem;
+    border: none;
+    border-radius: 9999px;
+    background-color: #212529;
+    color: #ffffff;
+    font-size: 0.92rem;
+    font-weight: 600;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
+    cursor: pointer;
+    transition: background-color 0.15s ease, transform 0.15s ease;
+}
+
+#mobile-map-toggle:hover,
+#mobile-map-toggle:focus {
+    background-color: #343a40;
+    outline: none;
+}
+
+#mobile-map-toggle:active {
+    transform: translateX(-50%) scale(0.97);
+}
+
+@media (min-width: 768px) {
+    #mobile-map-toggle {
+        display: none;
+    }
+}
+
+body.screamshot #mobile-map-toggle {
+    display: none !important;
 }
 
 @media (min-width: 768px) {
@@ -459,6 +597,7 @@ tr.selected-row td {
 /***** Unified Entity Header (List / Detail / Form) ******/
 
 .entity-header {
+    flex-wrap: nowrap;
     gap: 0.5rem;
     padding: 0.5rem 0.65rem;
     margin: 0.4rem 0 0.5rem 0;
@@ -487,6 +626,7 @@ tr.selected-row td {
     align-items: baseline;
     flex-wrap: nowrap;
     min-width: 0;
+    overflow: hidden;
     gap: 0.35rem;
 }
 
@@ -513,6 +653,7 @@ tr.selected-row td {
     font-size: 1.15rem;
     font-weight: 600;
     color: #212529;
+    min-width: 0;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -520,6 +661,7 @@ tr.selected-row td {
 
 .entity-header-actions {
     flex-shrink: 0;
+    flex-wrap: nowrap;
 }
 
 /***** Entity List ******/
@@ -552,14 +694,6 @@ tr.selected-row td {
     #list-panel {
         padding-right: 10px;
     }
-}
-
-#list-panel .list-title {
-    font-size: 1.25rem;
-    display: inline;
-    margin: 0;
-    padding-right: 0.75rem;
-    padding-top: 0.25rem;
 }
 
 #list-panel .table th,
