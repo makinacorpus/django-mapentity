@@ -1,6 +1,19 @@
 CHANGELOG
 =========
 
+9.2.0          (2026-12-01)
+---------------------------
+
+**UI / UX**
+
+- New layout for:
+  - List views
+  - Detail views
+  - Menu and sidebar
+  - Filters window and popover
+  - History tabs
+
+
 9.1.0          (2026-12-01)
 ---------------------------
 
