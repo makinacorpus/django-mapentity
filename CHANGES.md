@@ -4,6 +4,13 @@ CHANGELOG
 9.2.0+dev      (XXXX-XX-XX)
 ---------------------------
 
+**UI / UX**
+
+- Navbar collapsed by default
+- History list tab shrunk to screen
+- Revert version tooltip on title
+- Filter icon in list view is now separated
+- Actions buttons more responsive
 
 9.2.0          (2026-12-01)
 ---------------------------

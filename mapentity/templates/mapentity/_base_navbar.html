@@ -2,7 +2,7 @@
 
 <nav class="navbar navbar-expand-lg navbar-light bg-light pb-0">
     <a class="navbar-brand mr-2 d-flex align-items-center" id="sidebar-toggle" href="#"
-       role="button" aria-controls="entitylist" aria-expanded="true"
+       role="button" aria-controls="entitylist" aria-expanded="false"
        title="{% trans 'Toggle menu' %}">
         {% block logo_header %}
             <img src="{% static 'images/logo-header.png' %}" style="max-width: 34px; max-height: 34px;" alt="logo">
@@ -10,7 +10,7 @@
         <span class="d-none d-sm-inline"></span>
     </a>
 
-    <span class="navbar-text mr-auto">{% block title_header %}{{ TITLE }}{% endblock %}</span>
+    <span class="navbar-text mr-auto" title="{{ VERSION }}">{% block title_header %}{{ TITLE }}{% endblock %}</span>
 
     <button class="navbar-toggler" type="button" data-toggle="collapse" data-target="#navbarSupportedContent"
             aria-controls="navbarSupportedContent" aria-expanded="false" aria-label="Toggle navigation">

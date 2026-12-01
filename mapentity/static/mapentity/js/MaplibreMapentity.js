@@ -23,13 +23,11 @@ document.addEventListener('DOMContentLoaded', function() {
 
         updateSidebarTooltips();
 
-        sidebarToggle.addEventListener('click', function(e) {
-            e.preventDefault();
-            const isCollapsed = sidebar.classList.toggle('collapsed');
-            sidebarToggle.setAttribute('aria-expanded', String(!isCollapsed));
-            try {
-                window.localStorage.setItem('mapentity-sidebar-collapsed', String(isCollapsed));
-            } catch (err) {}
+        const setSidebarCollapsed = (collapsed) => {
+            const wasCollapsed = sidebar.classList.contains('collapsed');
+            if (wasCollapsed === collapsed) return;
+            sidebar.classList.toggle('collapsed', collapsed);
+            sidebarToggle.setAttribute('aria-expanded', String(!collapsed));
             updateSidebarTooltips();
 
             // Resize map and layout after width transition completes
@@ -39,7 +37,19 @@ document.addEventListener('DOMContentLoaded', function() {
                     window.map.getMap().resize();
                 }
             }, 220);
+        };
+
+        sidebarToggle.addEventListener('click', function(e) {
+            e.preventDefault();
+            setSidebarCollapsed(!sidebar.classList.contains('collapsed'));
         });
+
+        document.addEventListener('click', function(e) {
+            if (sidebar.classList.contains('collapsed')) return;
+            if (!sidebar.contains(e.target) && !sidebarToggle.contains(e.target)) {
+                setSidebarCollapsed(true);
+            }
+        }, true);
     }
 
     /**

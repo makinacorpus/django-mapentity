@@ -218,6 +218,19 @@ body {
 
 body > nav.navbar {
     flex-shrink: 0;
+    max-width: 100%;
+}
+
+body > nav.navbar .navbar-brand,
+body > nav.navbar .navbar-text,
+body > nav.navbar .navbar-nav {
+    flex-shrink: 0;
+    white-space: nowrap;
+}
+
+#navbarSupportedContent {
+    min-width: 0;
+    max-width: 100%;
 }
 
 #layout-wrapper {
@@ -459,6 +472,7 @@ tr.selected-row td {
 /***** Unified Entity Header (List / Detail / Form) ******/
 
 .entity-header {
+    flex-wrap: nowrap;
     gap: 0.5rem;
     padding: 0.5rem 0.65rem;
     margin: 0.4rem 0 0.5rem 0;
@@ -487,6 +501,7 @@ tr.selected-row td {
     align-items: baseline;
     flex-wrap: nowrap;
     min-width: 0;
+    overflow: hidden;
     gap: 0.35rem;
 }
 
@@ -513,6 +528,7 @@ tr.selected-row td {
     font-size: 1.15rem;
     font-weight: 600;
     color: #212529;
+    min-width: 0;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -520,6 +536,7 @@ tr.selected-row td {
 
 .entity-header-actions {
     flex-shrink: 0;
+    flex-wrap: nowrap;
 }
 
 /***** Entity List ******/
@@ -552,14 +569,6 @@ tr.selected-row td {
     #list-panel {
         padding-right: 10px;
     }
-}
-
-#list-panel .list-title {
-    font-size: 1.25rem;
-    display: inline;
-    margin: 0;
-    padding-right: 0.75rem;
-    padding-top: 0.25rem;
 }
 
 #list-panel .table th,
