@@ -13,6 +13,7 @@ CHANGELOG
 - Actions buttons more responsive
 - Better responsive for list and detail views
 
+
 9.2.0          (2026-12-01)
 ---------------------------
 
