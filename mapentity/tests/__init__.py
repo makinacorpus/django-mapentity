@@ -510,68 +510,69 @@ class MapEntityLiveTest(LiveServerTestCase):
         user = self.userfactory()
         self.client.force_login(user)
 
-    @patch("mapentity.models.MapEntityMixin.latest_updated")
-    def test_geojson_cache(self, latest_updated):
+    def test_geojson_cache(self):
         if self.model is None:
             return  # Abstract test should not run
 
         self.login()
         self.modelfactory.create()
         initial_time = now()
-        latest_updated.return_value = initial_time
 
-        latest = self.model.latest_updated()
-        geojson_layer_url = self.url_for(self.model.get_geojson_list_url())
+        with patch.object(self.model, "latest_updated") as latest_updated:
+            latest_updated.return_value = initial_time
 
-        response_1 = self.client.get(geojson_layer_url, allow_redirects=False)
-        self.assertEqual(response_1.status_code, 200)
+            latest = self.model.latest_updated()
+            geojson_layer_url = self.url_for(self.model.get_geojson_list_url())
 
-        # Without headers to cache
-        lastmodified = response_1.get("Last-Modified")
-        cachecontrol = response_1.get("Cache-control")
-        hasher = hashlib.md5()
-        hasher.update(response_1.content)
-        md5sum = hasher.digest()
-        self.assertNotEqual(lastmodified, None)
-        self.assertCountEqual(
-            cachecontrol.split(", "), ("must-revalidate", "max-age=0")
-        )
+            response_1 = self.client.get(geojson_layer_url, allow_redirects=False)
+            self.assertEqual(response_1.status_code, 200)
 
-        # Try again, check that nothing changed
-        self.assertEqual(latest, self.model.latest_updated())
-        response = self.client.get(geojson_layer_url)
-        self.assertEqual(lastmodified, response.get("Last-Modified"))
-        new_hasher = hashlib.md5()
-        new_hasher.update(response.content)
-        self.assertEqual(md5sum, new_hasher.digest())
+            # Without headers to cache
+            lastmodified = response_1.get("Last-Modified")
+            cachecontrol = response_1.get("Cache-control")
+            hasher = hashlib.md5()
+            hasher.update(response_1.content)
+            md5sum = hasher.digest()
+            self.assertNotEqual(lastmodified, None)
+            self.assertCountEqual(
+                cachecontrol.split(", "), ("must-revalidate", "max-age=0")
+            )
 
-        # Create a new object (advance timestamp since Last-Modified has 1s precision)
-        self.modelfactory.create()
-        latest_updated.return_value = initial_time + timedelta(seconds=2)
+            # Try again, check that nothing changed
+            self.assertEqual(latest, self.model.latest_updated())
+            response = self.client.get(geojson_layer_url)
+            self.assertEqual(lastmodified, response.get("Last-Modified"))
+            new_hasher = hashlib.md5()
+            new_hasher.update(response.content)
+            self.assertEqual(md5sum, new_hasher.digest())
 
-        self.assertNotEqual(latest, self.model.latest_updated())
-        response = self.client.get(geojson_layer_url)
-        # Check that last modified and content changed
-        self.assertNotEqual(lastmodified, response.get("Last-Modified"))
-        new_hasher = hashlib.md5()
-        new_hasher.update(response.content)
-        self.assertNotEqual(md5sum, new_hasher.digest())
+            # Create a new object (advance timestamp since Last-Modified has 1s precision)
+            self.modelfactory.create()
+            latest_updated.return_value = initial_time + timedelta(seconds=2)
 
-        # Ask again with headers, and expect a 304 status (not changed)
-        lastmodified = response.get("Last-Modified")
-        response = self.client.get(
-            geojson_layer_url, HTTP_IF_MODIFIED_SINCE=lastmodified
-        )
-        self.assertEqual(response.status_code, 304)
+            self.assertNotEqual(latest, self.model.latest_updated())
+            response = self.client.get(geojson_layer_url)
+            # Check that last modified and content changed
+            self.assertNotEqual(lastmodified, response.get("Last-Modified"))
+            new_hasher = hashlib.md5()
+            new_hasher.update(response.content)
+            self.assertNotEqual(md5sum, new_hasher.digest())
 
-        # Ask again with headers in the past, and expect a 200
-        response = self.client.get(
-            geojson_layer_url, HTTP_IF_MODIFIED_SINCE=http_date(1000)
-        )
-        self.assertEqual(response.status_code, 200)
-        new_hasher = hashlib.md5()
-        new_hasher.update(response.content)
-        self.assertNotEqual(md5sum, new_hasher.digest())
+            # Ask again with headers, and expect a 304 status (not changed)
+            lastmodified = response.get("Last-Modified")
+            response = self.client.get(
+                geojson_layer_url, HTTP_IF_MODIFIED_SINCE=lastmodified
+            )
+            self.assertEqual(response.status_code, 304)
+
+            # Ask again with headers in the past, and expect a 200
+            response = self.client.get(
+                geojson_layer_url, HTTP_IF_MODIFIED_SINCE=http_date(1000)
+            )
+            self.assertEqual(response.status_code, 200)
+            new_hasher = hashlib.md5()
+            new_hasher.update(response.content)
+            self.assertNotEqual(md5sum, new_hasher.digest())
 
     @patch("mapentity.helpers.requests")
     def test_map_image(self, mock_requests):
