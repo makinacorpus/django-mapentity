@@ -1,7 +1,7 @@
 CHANGELOG
 =========
 
-9.0.6+dev      (XXXX-XX-XX)
+9.1.0          (2026-12-01)
 ---------------------------
 
 **Improvements**
@@ -9,6 +9,8 @@ CHANGELOG
 - All vendor JS libraries are now packaged with node and vitejs.
   - Developers: Make sure to run npm run watch to build the assets before running the server. (already done in docker-compose)
 - Update to Maplibre 6.19.0 and Geoman 0.10.10
+- Update JQuery to 1.12.4
+- Update Bootstrap to 4.6.2
 
 
 9.0.6          (2026-11-25)
