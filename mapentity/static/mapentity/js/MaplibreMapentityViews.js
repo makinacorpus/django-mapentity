@@ -161,7 +161,10 @@ document.addEventListener('DOMContentLoaded', function() {
 
         function makeButtonDisabled(btnID, tooltipID) {
             const btn = document.getElementById(btnID);
-            const tooltip = document.getElementById(tooltipID);
+            if (!btn) {
+                return;
+            }
+            const tooltip = document.getElementById(tooltipID) || btn;
 
             const checkedCount = document.querySelectorAll(".dt-select-checkbox:checked").length;
 

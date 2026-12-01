@@ -45,7 +45,7 @@ class MaplibreMapentityTogglableFilter {
             this.hideinfo();
         });
 
-        this.modal.on('hidden.bs.modal', () => {
+        this.modal.on('hide.bs.modal hidden.bs.modal', () => {
             this.visible = false;
         });
     }

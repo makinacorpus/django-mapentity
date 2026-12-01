@@ -130,6 +130,7 @@ describe('List View - Export Functions', () => {
             cy.get('table tbody tr').should('have.length.greaterThan', 1)
             // Open filters
             cy.get('#filters-btn').click()
+            cy.get('#mainfilter.filter-form-loaded').should('be.visible')
             // Type a search query into the name input
             cy.get('#id_name').first().type('test')
             // Filter list
