@@ -14,7 +14,7 @@
   },
   "dependencies": {
     "@geoman-io/maplibre-geoman-free": "0.10.10",
-    "@mapbox/togeojson": "0.16.0",
+    "@mapbox/togeojson": "0.16.2",
     "@ttskch/select2-bootstrap4-theme": "1.5.2",
     "@turf/turf": "7.3.5",
     "bootstrap": "4.6.0",
