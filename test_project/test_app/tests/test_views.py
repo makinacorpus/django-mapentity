@@ -183,6 +183,29 @@ class ConvertTest(BaseTest):
         url = f"{host}/?url=http%3A//testserver/path/1/%3Fauth_token%3Da_temp0rary_t0k3n&to=application/pdf"
         get_mocked.assert_called_with(url, headers={})
 
+    @override_settings(DEBUG=True, INTERNAL_IPS=["127.0.0.1"])
+    @mock.patch("mapentity.helpers.requests.get")
+    def test_convert_view_sets_content_type_for_binary_response(self, get_mocked):
+        pdf_bytes = b"%PDF-1.4\n\xff\xfe\x00\x01"
+        get_mocked.return_value.status_code = 200
+        get_mocked.return_value.content = pdf_bytes
+        self.login()
+        response = self.client.get("/convert/?url=/document/dummymodel-1.odt")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["Content-Type"], "application/pdf")
+        self.assertEqual(response.content, pdf_bytes)
+
+    @mock.patch("mapentity.helpers.requests.get")
+    def test_convert_view_sets_content_type_from_target_format(self, get_mocked):
+        doc_bytes = b"\xd0\xcf\x11\xe0"
+        get_mocked.return_value.status_code = 200
+        get_mocked.return_value.content = doc_bytes
+        self.login()
+        response = self.client.get("/convert/?url=/document/dummymodel-1.odt&to=doc")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["Content-Type"], "application/msword")
+        self.assertEqual(response.content, doc_bytes)
+
 
 class AttachmentTest(BaseTest):
     def setUp(self):

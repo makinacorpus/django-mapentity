@@ -41,6 +41,7 @@ from .. import serializers as mapentity_serializers
 from ..decorators import save_history, view_permission_required
 from ..forms import AttachmentForm, BaseMultiUpdateForm
 from ..helpers import (
+    convertit_mimetype,
     convertit_url,
     download_content,
     name_for,
@@ -387,7 +388,7 @@ class Convert(View):
         response = HttpResponse()
         received = download_content(url, silent=True, headers=self.request_headers())
         if received:
-            response = HttpResponse(received)
+            response = HttpResponse(received, content_type=convertit_mimetype(format))
             parsed_url = urlparse(source_url)
             original_filename = os.path.basename(parsed_url.path)
             converted_filename = f"{os.path.splitext(original_filename)[0]}.{format}"

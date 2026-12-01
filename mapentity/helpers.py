@@ -116,13 +116,17 @@ def download_content(url, silent=False, headers=None):
     return source
 
 
-def convertit_url(url, from_type=None, to_type=None, proxy=False):
+def convertit_mimetype(to_type=None):
     if not to_type:
-        to_type = "application/pdf"
-    mimetype = to_type
-    if "/" not in mimetype:
-        extension = "." + mimetype if not mimetype.startswith(".") else mimetype
-        mimetype = types_map[extension]
+        return "application/pdf"
+    if "/" in to_type:
+        return to_type
+    extension = "." + to_type if not to_type.startswith(".") else to_type
+    return types_map[extension]
+
+
+def convertit_url(url, from_type=None, to_type=None, proxy=False):
+    mimetype = convertit_mimetype(to_type)
 
     fromparam = (f"&from={quote(from_type)}") if from_type is not None else ""
     params = f"url={quote(url)}{fromparam}&to={quote(mimetype)}"

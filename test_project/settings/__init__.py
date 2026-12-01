@@ -102,6 +102,19 @@ TEMPLATES = [
 WSGI_APPLICATION = "test_project.wsgi.application"
 INTERNAL_IPS = type("c", (), {"__contains__": lambda *a: True})()
 
+
+def show_toolbar(request):
+    from debug_toolbar.middleware import show_toolbar as default_show_toolbar
+
+    if "auth_token" in request.GET:
+        return False
+    return default_show_toolbar(request)
+
+
+DEBUG_TOOLBAR_CONFIG = {
+    "SHOW_TOOLBAR_CALLBACK": show_toolbar,
+}
+
 # Database
 # https://docs.djangoproject.com/en/1.8/ref/settings/#databases
 
