@@ -123,9 +123,6 @@ document.addEventListener('DOMContentLoaded', function() {
              expandDatatableHeight();
        });
 
-       // show tooltips on left menu
-        $('#entitylist .nav-link').tooltip({ placement: 'right', boundary: 'window' });
-
         // trigger a call to the format url
         document.querySelectorAll('#list-download-toolbar button').forEach(button => {
             button.addEventListener('click', function () {
@@ -164,7 +161,10 @@ document.addEventListener('DOMContentLoaded', function() {
 
         function makeButtonDisabled(btnID, tooltipID) {
             const btn = document.getElementById(btnID);
-            const tooltip = document.getElementById(tooltipID);
+            if (!btn) {
+                return;
+            }
+            const tooltip = document.getElementById(tooltipID) || btn;
 
             const checkedCount = document.querySelectorAll(".dt-select-checkbox:checked").length;
 

@@ -21,31 +21,16 @@
     <div id="mainpanel" class="row">
         <!-- List Panel -->
         <div id="panelleft" class="col-12 col-md-6 d-flex p-0">
-            <!-- Modules Panel -->
-
-            <nav id="entitylist" class="d-md-block bg-light sidebar collapse">
-                <div class="sidebar-sticky pt-3">
-                    <ul class="nav flex-column">
-                        {% for entity in allowed_entities %}
-                        {% if entity.menu %}
-                        <li class="nav-item">
-                            <a class="nav-link {% if entity.modelname == modelname %}active{% endif %}"
-                               href="{% url entity.url_list %}" title="{{ entity.label }}">
-                                <span class="sr-only">{{ entity.label }}</span>
-                                <img src="{% static entity.icon %}" alt="{{ entity.modelname|truncatechars:3|title }}"/>
-                            </a>
-                        </li>
-                        {% endif %}
-                        {% endfor %}
-                    </ul>
-                </div>
-            </nav>
-
             <div id="list-panel">
 
-                <div class="btn-toolbar">
-                    {% block list_title %}<h3 class="list-title">{{ objectsname }}</h3>{% endblock %}
-                    <div class="btn-group mr-2">
+                <div class="entity-header btn-toolbar d-flex align-items-center justify-content-between" role="toolbar" aria-label="">
+                    <div class="entity-header-title d-flex align-items-center">
+                        {% if entity %}
+                        <img class="entity-header-icon" src="{% static entity.icon_big %}" alt="" />
+                        {% endif %}
+                        {% block list_title %}<h3 class="entity-title list-title mb-0">{{ objectsname }} <span id="nbresults" class="badge badge-secondary"></span></h3>{% endblock %}
+                    </div>
+                    <div class="entity-header-actions btn-group ml-auto flex-shrink-0" role="group">
                     {% smart_include "preactions" %}
                     {% block mainactions %}
                         {% if can_add %}
@@ -66,36 +51,33 @@
                                     {% endif %}>
                                 <i class="bi bi-gear-fill"></i> <span class="d-none d-sm-inline">{% trans "Actions" %}</span>
                             </button>
-                            <div class="dropdown-menu">
+                            <div class="dropdown-menu dropdown-menu-right" aria-labelledby="btn-batch-editing">
                                 {% block actions %}{% endblock %}
                                 {% if can_edit %}
-                                    <span id="tooltip-edit">
                                         <button type="button"
                                                 class="dropdown-item"
                                                 id="btn-edit"
                                                 data-url="{{ model.get_multi_update_url }}">
                                             <i class="bi bi-pencil-square"></i> {% trans "Edit" %}
                                         </button>
-                                    </span>
                                 {% endif %}
 
                                 {% if can_delete %}
-                                    <span id="tooltip-delete">
                                         <button type="button"
                                                 class="dropdown-item"
                                                 id="btn-delete"
                                                 data-url="{{ model.get_multi_delete_url }}">
                                             <i class="bi bi-trash"></i> {% trans "Delete" %}
                                         </button>
-                                    </span>
                                 {% endif %}
                             </div>
                         </div>
                         {% endblock actionsbutton %}
                     {% endblock mainactions %}
                     {% smart_include "listactions" %}
-                    </div>
                     {% include "mapentity/_mapentity_list_filter.html" %}
+                    </div>
+
                 </div>
 
                 {% block mainlist %}

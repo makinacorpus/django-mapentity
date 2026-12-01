@@ -1,20 +1,34 @@
 {% load i18n %}
-<a href="#" id="filters-btn" class="btn btn-sm btn-info ml-auto">
-    <i class="bi bi-filter"></i> <span class="d-none d-lg-inline">{% trans "Filter" %}</span>
-</a>
+<div class="btn-group" role="group">
+    <button id="filters-btn" type="button" class="btn btn-sm btn-info">
+        <i class="bi bi-filter"></i> <span class="d-none d-lg-inline">{% trans "Filter" %}</span>
+    </button>
+</div>
 
-<div id="filters-hover"></div>
-<div id="filters-popover"></div>
-<div id="filters-wrapper" style="display:None">
-    <div id="filters-panel">
-        <div id="filters-close">
-            <a href="#"><i class="bi bi-x-circle-fill"></i></a>
-        </div>
-        <div class="filter-spinner-container text-center">
-            <div class="spinner-border text-primary" role="status">
-                <span class="sr-only">{% trans "Loading" %}</span>
+<div class="modal" id="filters-modal" tabindex="-1" role="dialog" aria-labelledby="filters-modal-title"
+     aria-hidden="true" data-focus="false">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable" role="document">
+        <div class="modal-content">
+            <div class="modal-header py-2">
+                <h5 class="modal-title" id="filters-modal-title">
+                    <i class="bi bi-filter"></i> {% trans "Filter" %}
+                </h5>
+                <button id="filters-close" type="button" class="close" data-dismiss="modal" aria-label="{% trans 'Close' %}">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            </div>
+            <div class="modal-body" id="filters-panel">
+                <div class="filter-spinner-container text-center py-3">
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="sr-only">{% trans "Loading" %}</span>
+                    </div>
+                </div>
+                {% include "mapentity/mapentity_filter.html" %}
+            </div>
+            <div class="modal-footer py-2">
+                <input id="reset" type="reset" form="mainfilter" class="btn btn-light"/>
+                <a id="filter" class="btn btn-primary text-white"><i class="bi bi-search"></i> {% trans "Filter" %}</a>
             </div>
         </div>
-        {% include "mapentity/mapentity_filter.html" %}
     </div>
 </div>

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-07-01 08:51+0000\n"
+"POT-Creation-Date: 2026-11-30 20:48+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -94,10 +94,7 @@ msgstr ""
 msgid "Internal error"
 msgstr ""
 
-msgid "List"
-msgstr ""
-
-msgid "Add"
+msgid "Toggle menu"
 msgstr ""
 
 msgid "Admin"
@@ -110,6 +107,12 @@ msgid "Languages"
 msgstr ""
 
 msgid "Logout"
+msgstr ""
+
+msgid "Modules"
+msgstr ""
+
+msgid "Add"
 msgstr ""
 
 msgid "None"
@@ -140,16 +143,19 @@ msgstr ""
 msgid "No, back to edit view"
 msgstr ""
 
-msgid "Properties"
+msgid "Infos"
 msgstr ""
 
-msgid "Related objects"
+msgid "Links"
 msgstr ""
 
-msgid "Attached files"
+msgid "Files"
 msgstr ""
 
-msgid "History"
+msgid "Actions"
+msgstr ""
+
+msgid "Download"
 msgstr ""
 
 msgid "PDF"
@@ -159,9 +165,6 @@ msgid "ODT"
 msgstr ""
 
 msgid "DOC"
-msgstr ""
-
-msgid "Actions"
 msgstr ""
 
 msgid "Edit"

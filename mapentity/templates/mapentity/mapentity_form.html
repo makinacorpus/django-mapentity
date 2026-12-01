@@ -12,6 +12,18 @@
 
 {% block mainpanel %}
     <div class="form-panel {{ modelname }}">
+        <div class="entity-header d-flex align-items-center">
+            <div class="entity-header-title d-flex align-items-center">
+                {% if entity %}
+                <img class="entity-header-icon" src="{% static entity.icon_big %}" alt="" />
+                {% endif %}
+                <div class="entity-title-group">
+                    <a class="entity-model-link" href="{{ model.get_list_url }}">{{ objectsname }}</a>
+                    <span class="entity-title-sep">/</span>
+                    <h1 class="entity-title mb-0" title="{{ title }}">{{ title }}</h1>
+                </div>
+            </div>
+        </div>
         {% block mainform %}
         {% crispy form form.helper %}
         {% endblock mainform %}

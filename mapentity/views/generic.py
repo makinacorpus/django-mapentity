@@ -449,10 +449,16 @@ class MapEntityMultiDelete(ModelViewMixin, MultiObjectActionMixin, ListView):
 
     def post(self, request, *args, **kwargs):
         queryset = self.get_queryset()
+        count = queryset.count()
         queryset.delete()
+        model_label = (
+            self.model._meta.verbose_name
+            if count == 1
+            else self.model._meta.verbose_name_plural
+        )
         messages.success(
             self.request,
-            _("%(count)d items deleted") % {"count": self.get_queryset().count()},
+            _("%(count)d %(model)s deleted") % {"count": count, "model": model_label},
         )
         return HttpResponseRedirect(self.get_success_url())
 
@@ -503,8 +509,15 @@ class MapEntityMultiUpdate(ModelViewMixin, MultiObjectActionMixin, FormMixin, Li
         cleaned_data = form.cleaned_data
 
         modified_rows = queryset.update(**cleaned_data)
+        model_label = (
+            self.model._meta.verbose_name
+            if modified_rows == 1
+            else self.model._meta.verbose_name_plural
+        )
         messages.success(
-            self.request, _("%(count)d items updated") % {"count": modified_rows}
+            self.request,
+            _("%(count)d %(model)s updated")
+            % {"count": modified_rows, "model": model_label},
         )
         return super().form_valid(form)
 
@@ -574,7 +587,11 @@ class MapEntityCreate(ModelViewMixin, FormViewMixin, CreateView):
 
     def form_valid(self, form):
         response = super().form_valid(form)
-        messages.success(self.request, _("Created"))
+        messages.success(
+            self.request,
+            _('%(model)s "%(object)s" created')
+            % {"model": self.object._meta.verbose_name, "object": self.object},
+        )
         log_action(self.request, self.object, ADDITION)
         return response
 
@@ -819,7 +836,11 @@ class MapEntityUpdate(ModelViewMixin, FormViewMixin, UpdateView):
 
     def form_valid(self, form):
         response = super().form_valid(form)
-        messages.success(self.request, _("Saved"))
+        messages.success(
+            self.request,
+            _('%(model)s "%(object)s" saved')
+            % {"model": self.object._meta.verbose_name, "object": self.object},
+        )
         log_action(self.request, self.object, CHANGE)
         return response
 
@@ -846,10 +867,18 @@ class MapEntityDelete(ModelViewMixin, DeleteView):
         return super().dispatch(*args, **kwargs)
 
     def form_valid(self, form):
+        model_name = self.object._meta.verbose_name
+        object_str = str(self.object)
         log_action(self.request, self.object, DELETION)
         # Remove entry from history
         history_delete(self.request, path=self.object.get_detail_url())
-        return super().form_valid(form)
+        response = super().form_valid(form)
+        messages.success(
+            self.request,
+            _('%(model)s "%(object)s" deleted')
+            % {"model": model_name, "object": object_str},
+        )
+        return response
 
     def get_success_url(self):
         return self.get_model().get_list_url()
