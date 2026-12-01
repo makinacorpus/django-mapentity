@@ -11,6 +11,7 @@ CHANGELOG
 - Revert version tooltip on title
 - Filter icon in list view is now separated
 - Actions buttons more responsive
+- Better responsive for list and detail views
 
 9.2.0          (2026-12-01)
 ---------------------------

@@ -354,3 +354,9 @@ msgstr "%(count)d %(model)s supprimé(s)"
 #, python-format
 msgid "%(count)d %(model)s updated"
 msgstr "%(count)d %(model)s mis à jour"
+
+msgid "List"
+msgstr "Liste"
+
+msgid "Details"
+msgstr "Détails"

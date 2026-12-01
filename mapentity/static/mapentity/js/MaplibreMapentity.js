@@ -52,6 +52,77 @@ document.addEventListener('DOMContentLoaded', function() {
         }, true);
     }
 
+    // Mobile List/Detail <-> Map floating toggle
+    const mobileViewname = document.body.dataset.viewname;
+    if ((mobileViewname === 'list' || mobileViewname === 'detail') && !document.body.classList.contains('screamshot')) {
+        const mobileMapEl = document.getElementById(mobileViewname === 'detail' ? 'detailmap' : 'mainmap');
+        if (mobileMapEl) {
+            const i18n = (window.MapEntity && window.MapEntity.i18n) || {};
+            const mapLabel = i18n['Map'] || 'Map';
+            const contentLabel = mobileViewname === 'detail'
+                ? (i18n['Details'] || 'Details')
+                : (i18n['List'] || 'List');
+            const contentIcon = mobileViewname === 'detail' ? 'bi-file-text' : 'bi-list-ul';
+
+            const toggleBtn = document.createElement('button');
+            toggleBtn.type = 'button';
+            toggleBtn.id = 'mobile-map-toggle';
+            toggleBtn.setAttribute('aria-pressed', 'false');
+
+            const updateMobileToggle = (isMapOpen) => {
+                toggleBtn.setAttribute('aria-pressed', String(isMapOpen));
+                toggleBtn.innerHTML = isMapOpen
+                    ? `<i class="bi ${contentIcon}"></i><span>${contentLabel}</span>`
+                    : `<i class="bi bi-map-fill"></i><span>${mapLabel}</span>`;
+            };
+
+            updateMobileToggle(false);
+            document.body.appendChild(toggleBtn);
+
+            let hasFittedMobileDetailMap = false;
+
+            toggleBtn.addEventListener('click', () => {
+                const isMapOpen = document.body.classList.toggle('mobile-map-open');
+                updateMobileToggle(isMapOpen);
+
+                requestAnimationFrame(() => {
+                    window.dispatchEvent(new Event('resize'));
+                    const mapInstance = window.map && typeof window.map.getMap === 'function' ? window.map.getMap() : null;
+                    if (isMapOpen && mapInstance) {
+                        mapInstance.resize();
+                        if (mobileViewname === 'detail' && !hasFittedMobileDetailMap) {
+                            hasFittedMobileDetailMap = true;
+                            const rawExtent = mobileMapEl.getAttribute('data-mapextent');
+                            if (rawExtent && rawExtent !== 'null') {
+                                try {
+                                    const parsedExtent = JSON.parse(rawExtent);
+                                    if (Array.isArray(parsedExtent) && parsedExtent.length === 2 &&
+                                        Array.isArray(parsedExtent[0]) && Array.isArray(parsedExtent[1])) {
+                                        mapInstance.fitBounds(
+                                            [[parsedExtent[0][1], parsedExtent[0][0]], [parsedExtent[1][1], parsedExtent[1][0]]],
+                                            { padding: 40, maxZoom: 16, duration: 0, animate: false }
+                                        );
+                                    }
+                                } catch (err) {}
+                            }
+                        }
+                    }
+                });
+            });
+
+            window.addEventListener('resize', () => {
+                if (window.innerWidth >= 768 && document.body.classList.contains('mobile-map-open')) {
+                    document.body.classList.remove('mobile-map-open');
+                    updateMobileToggle(false);
+                    const mapInstance = window.map && typeof window.map.getMap === 'function' ? window.map.getMap() : null;
+                    if (mapInstance) {
+                        mapInstance.resize();
+                    }
+                }
+            });
+        }
+    }
+
     /**
      * Fills the maximum height of elements with the class .scrollable
      */
