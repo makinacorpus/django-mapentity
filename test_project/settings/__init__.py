@@ -233,34 +233,43 @@ LOGOUT_REDIRECT_URL = "/login/"
 
 MODELTRANSLATION_LANGUAGES = ("en", "fr", "zh-hant")
 
-if "test" in sys.argv:
+if "test" in sys.argv or (sys.argv and "pytest" in os.path.basename(sys.argv[0])):
+    MIDDLEWARE = tuple(
+        mw
+        for mw in MIDDLEWARE
+        if mw != "debug_toolbar.middleware.DebugToolbarMiddleware"
+    )
+    SILENCED_SYSTEM_CHECKS = ["debug_toolbar.W001"]
+    PASSWORD_HASHERS = [
+        "django.contrib.auth.hashers.MD5PasswordHasher",
+    ]
+    CACHES = {
+        "default": {
+            "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+            "LOCATION": "default-test-cache",
+        },
+        "files": {
+            "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+            "LOCATION": "files-test-cache",
+        },
+    }
+
     _TEMP_MEDIA_DIR = TemporaryDirectory()
-    _TEMP_CACHE_DIR = TemporaryDirectory()
     MEDIA_ROOT = _TEMP_MEDIA_DIR.name
-    CACHES["files"]["LOCATION"] = _TEMP_CACHE_DIR.name
 
     def _init_worker_temp_dirs():
-        global _TEMP_MEDIA_DIR, _TEMP_CACHE_DIR, MEDIA_ROOT
+        global _TEMP_MEDIA_DIR, MEDIA_ROOT
         from django.conf import settings as django_settings
         from django.test.signals import setting_changed
 
         _TEMP_MEDIA_DIR = TemporaryDirectory()
-        _TEMP_CACHE_DIR = TemporaryDirectory()
         MEDIA_ROOT = _TEMP_MEDIA_DIR.name
-        CACHES["files"]["LOCATION"] = _TEMP_CACHE_DIR.name
         if django_settings.configured:
             django_settings.MEDIA_ROOT = MEDIA_ROOT
-            django_settings.CACHES["files"]["LOCATION"] = _TEMP_CACHE_DIR.name
             setting_changed.send(
                 sender=django_settings._wrapped.__class__,
                 setting="MEDIA_ROOT",
                 value=MEDIA_ROOT,
-                enter=False,
-            )
-            setting_changed.send(
-                sender=django_settings._wrapped.__class__,
-                setting="CACHES",
-                value=django_settings.CACHES,
                 enter=False,
             )
 

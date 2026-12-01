@@ -538,6 +538,7 @@ span.filter-info {
 }
 #mainpanel .map-panel {
     flex: 1 1 auto;
+    padding: 0;
 }
 
 .details-panel .download-group {

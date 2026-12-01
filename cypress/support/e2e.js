@@ -16,6 +16,11 @@
 // Import commands.js using ES2015 syntax:
 import './commands'
 
+// Always mock external map tiles (including during cy.login() redirect to /)
+beforeEach(() => {
+  cy.mockTiles()
+})
+
 // Alternatively you can use CommonJS syntax:
 // require('./commands')
 

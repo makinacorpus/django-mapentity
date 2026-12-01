@@ -1,7 +1,7 @@
 import csv
 import hashlib
 import logging
-import time
+from datetime import timedelta
 from io import StringIO
 from unittest.mock import patch
 from urllib.parse import quote
@@ -145,7 +145,7 @@ class MapEntityTest(TestCase):
         with AdjustDebugLevel("django.contrib.gis", logging.CRITICAL):
             response = self.client.get(self.model.get_datatablelist_url() + params)
         self.assertEqual(response.status_code, 200)
-        response.content = allresponse.content
+        self.assertEqual(response.content, allresponse.content)
 
     def test_basic_format(self):
         if self.model is None:
@@ -164,9 +164,9 @@ class MapEntityTest(TestCase):
         response = self.client.get(self.model.get_format_list_url() + "?format=gpx")
         parsed = BeautifulSoup(response.content, features="xml")
         if hasattr(obj, "geom_3d"):
-            self.assertGreater(len(parsed.findAll("ele")), 0)
+            self.assertGreater(len(parsed.find_all("ele")), 0)
         else:
-            self.assertEqual(len(parsed.findAll("ele")), 0)
+            self.assertEqual(len(parsed.find_all("ele")), 0)
 
     def test_no_basic_format_fail(self):
         if self.model is None:
@@ -361,7 +361,7 @@ class MapEntityTest(TestCase):
         self.assertEqual(response.status_code, 302)
         self.assertEqual(response.url, self.model.get_list_url())
 
-        response = self.client.get(self.model.get_multi_update_url() + "?pks=1%2C2")
+        response = self.client.get(self.model.get_multi_delete_url() + "?pks=1%2C2")
         self.assertEqual(response.status_code, 200)
 
     def test_multi_update_view(self):
@@ -500,26 +500,15 @@ class MapEntityLiveTest(LiveServerTestCase):
     geom = "POINT(0 0)"
 
     def setUp(self):
+        self._original_sendfile_header = app_settings["SENDFILE_HTTP_HEADER"]
         app_settings["SENDFILE_HTTP_HEADER"] = None
 
     def url_for(self, path):
         return smart_urljoin(self.live_server_url, path)
 
     def login(self):
-        user = self.userfactory(password="booh")
-        login_url = self.url_for("/login/")
-        response = self.client.get(login_url, allow_redirects=False)
-        csrftoken = response.cookies["csrftoken"]
-        response = self.client.post(
-            login_url,
-            {
-                "username": user.username,
-                "password": "booh",
-                "csrfmiddlewaretoken": csrftoken,
-            },
-            allow_redirects=False,
-        )
-        self.assertEqual(response.status_code, 302)
+        user = self.userfactory()
+        self.client.force_login(user)
 
     @patch("mapentity.models.MapEntityMixin.latest_updated")
     def test_geojson_cache(self, latest_updated):
@@ -528,7 +517,8 @@ class MapEntityLiveTest(LiveServerTestCase):
 
         self.login()
         self.modelfactory.create()
-        latest_updated.return_value = now()
+        initial_time = now()
+        latest_updated.return_value = initial_time
 
         latest = self.model.latest_updated()
         geojson_layer_url = self.url_for(self.model.get_geojson_list_url())
@@ -548,7 +538,6 @@ class MapEntityLiveTest(LiveServerTestCase):
         )
 
         # Try again, check that nothing changed
-        time.sleep(1.1)
         self.assertEqual(latest, self.model.latest_updated())
         response = self.client.get(geojson_layer_url)
         self.assertEqual(lastmodified, response.get("Last-Modified"))
@@ -556,10 +545,9 @@ class MapEntityLiveTest(LiveServerTestCase):
         new_hasher.update(response.content)
         self.assertEqual(md5sum, new_hasher.digest())
 
-        # Create a new object
-        time.sleep(1.1)  # wait some time, last-modified has precision in seconds
+        # Create a new object (advance timestamp since Last-Modified has 1s precision)
         self.modelfactory.create()
-        latest_updated.return_value = now()
+        latest_updated.return_value = initial_time + timedelta(seconds=2)
 
         self.assertNotEqual(latest, self.model.latest_updated())
         response = self.client.get(geojson_layer_url)
@@ -590,8 +578,8 @@ class MapEntityLiveTest(LiveServerTestCase):
         if self.model is None:
             return  # Abstract test should not run
 
-        SuperUserFactory.create(username="Superuser", password="booh")
-        self.client.login(username="Superuser", password="booh")
+        superuser = SuperUserFactory.create(username="Superuser")
+        self.client.force_login(superuser)
 
         obj = self.modelfactory.create(geom=self.geom)
 
@@ -609,10 +597,9 @@ class MapEntityLiveTest(LiveServerTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertTrue(default_storage.exists(image_path))
 
-        mapimage_url = f"{self.live_server_url}{obj.get_detail_url()}?context"
-        screenshot_url = f"http://0.0.0.0:8001/?url={quote(mapimage_url)}"
-        url_called = mock_requests.get.call_args_list[0]
-        self.assertTrue(url_called.startswith(screenshot_url))
+        url_called = mock_requests.get.call_args_list[0].args[0]
+        self.assertTrue(url_called.startswith(f"{app_settings['CAPTURE_SERVER']}/"))
+        self.assertIn(quote(obj.get_detail_url()), url_called)
 
     @patch("mapentity.helpers.requests")
     def test_map_image_as_anonymous_user(self, mock_requests):
@@ -629,4 +616,4 @@ class MapEntityLiveTest(LiveServerTestCase):
         self.assertEqual(response.status_code, 200 if obj.is_public() else 403)
 
     def tearDown(self):
-        app_settings["SENDFILE_HTTP_HEADER"] = None
+        app_settings["SENDFILE_HTTP_HEADER"] = self._original_sendfile_header

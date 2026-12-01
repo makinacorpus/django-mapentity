@@ -369,6 +369,9 @@ class BaseMapEntityMixin(DuplicateMixin, models.Model):
         obj.transform(srid)
         return obj.extent
 
+    def get_map_image_aspect(self):
+        return 1.0
+
     def prepare_map_image(self, rooturl):
         path = self.get_map_image_path()
         # Do nothing if image is up-to-date
@@ -405,6 +408,7 @@ class BaseMapEntityMixin(DuplicateMixin, models.Model):
             url,
             path,
             size=size,
+            aspect=self.get_map_image_aspect(),
             waitfor=self.capture_map_image_waitfor,
             printcontext=printcontext,
         )

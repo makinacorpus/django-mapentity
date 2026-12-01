@@ -30,13 +30,7 @@ class EntityAttachmentTestCase(TestCase):
     @classmethod
     def setUpTestData(cls):
         cls.user = UserFactory()
-
-    def setUp(self):
-        def user_perms(p):
-            return {"paperclip.add_attachment": False}.get(p, True)
-
-        self.user.has_perm = mock.MagicMock(side_effect=user_perms)
-        self.object = DummyModel.objects.create()
+        cls.object = DummyModel.objects.create()
         call_command("update_permissions_mapentity", verbosity=0)
 
     def createRequest(self):
@@ -92,13 +86,13 @@ class EntityAttachmentTestCase(TestCase):
             self.assertIn(attachment.attachment_file.url.encode(), html)
 
     def test_upload_form_in_details_if_perms(self):
-        self.user.has_perm = mock.MagicMock(return_value=True)
         view = MapEntityDetail.as_view(
             model=DummyModel, template_name="mapentity/mapentity_detail.html"
         )
         request = self.createRequest()
-        response = view(request, pk=self.object.pk)
-        html = response.render()
+        with mock.patch.object(self.user, "has_perm", return_value=True):
+            response = view(request, pk=self.object.pk)
+            html = response.render()
         self.assertIn(b"Submit attachment", html.content)
         self.assertIn(
             f'<form action="/paperclip/add-for/test_app/dummymodel/{self.object.pk}/'.encode(),
@@ -107,20 +101,20 @@ class EntityAttachmentTestCase(TestCase):
 
 
 class UploadAttachmentTestCase(TestCase):
-    def setUp(self):
+    @classmethod
+    def setUpTestData(cls):
         User = get_user_model()
-        self.object = DummyModel.objects.create()
-        user = User.objects.create_user("aah", "email@corp.com", "booh")
-        user.is_superuser = True
-        user.save()
-        success = self.client.login(username=user.username, password="booh")
-        self.assertTrue(success)
+        cls.object = DummyModel.objects.create()
+        cls.user = User.objects.create_superuser("aah", "email@corp.com", "booh")
+        cls.filetype = get_filetype_model().objects.create()
+
+    def setUp(self):
+        self.client.force_login(self.user)
 
     def attachmentPostData(self):
-        filetype = get_filetype_model().objects.create()
         uploaded = SimpleUploadedFile("face.jpg", b"*" * 128, content_type="image/jpeg")
         data = {
-            "filetype": filetype.pk,
+            "filetype": self.filetype.pk,
             "title": "A title",
             "legend": "A legend",
             "attachment_file": uploaded,

@@ -1,11 +1,10 @@
-FROM node:22-bookworm-slim AS frontend
+ARG NODE_VERSION=26
+FROM node:${NODE_VERSION}-bookworm-slim AS frontend
 
-WORKDIR /code/src
+WORKDIR /code
 COPY package.json package-lock.json ./
 RUN CYPRESS_INSTALL_BINARY=0 npm ci
-COPY frontend ./frontend
-COPY mapentity/static/mapentity ./mapentity/static/mapentity
-RUN npm run build
+COPY mapentity/static/mapentity ./src/mapentity/static/mapentity
 
 FROM python:3.10-bookworm AS base
 

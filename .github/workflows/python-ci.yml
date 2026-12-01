@@ -18,10 +18,12 @@ concurrency:
 jobs:
   quality:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
 
     steps:
       - uses: actions/checkout@v7
-      - name: Set up Python ${{ matrix.python-version }}
+      - name: Set up Python
         uses: actions/setup-python@v7
         with:
           python-version: "3.10"
@@ -38,8 +40,16 @@ jobs:
         run: |
           ruff format --check mapentity test_project
 
+      - name: Check .nvmrc and Dockerfile Node version are in sync
+        run: |
+          NODE_VERSION=$(tr -d '[:space:]' < .nvmrc)
+          grep -qx "ARG NODE_VERSION=${NODE_VERSION}" Dockerfile
+          grep -q "NODE_VERSION: \${NODE_VERSION:-${NODE_VERSION}}" docker-compose.yml
+
   test:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     container:
       image: python:${{ matrix.python-version }}-bookworm
       env:
@@ -57,16 +67,23 @@ jobs:
     steps:
     - uses: actions/checkout@v7
 
+    - name: Cache pip packages
+      uses: actions/cache@v4
+      with:
+        path: /root/.cache/pip
+        key: pip-${{ matrix.python-version }}-${{ matrix.django-version }}-${{ hashFiles('pyproject.toml') }}
+        restore-keys: |
+          pip-${{ matrix.python-version }}-${{ matrix.django-version }}-
+
     - name: Install system dependencies
       run: |
         apt-get -qq update
-        apt-get -y install gettext libproj-dev binutils gdal-bin libgdal-dev libsqlite3-mod-spatialite libcairo2 libpango-1.0-0 libpangocairo-1.0-0 libgdk-pixbuf-xlib-2.0-0 libffi-dev shared-mime-info libpangoft2-1.0-0 libjpeg-dev libopenjp2-7-dev libsasl2-dev python3-dev libldap2-dev libssl-dev
+        apt-get -y install --no-install-recommends gettext libproj-dev binutils gdal-bin libgdal-dev libsqlite3-mod-spatialite libcairo2 libpango-1.0-0 libpangocairo-1.0-0 libgdk-pixbuf-xlib-2.0-0 libffi-dev shared-mime-info libpangoft2-1.0-0 libjpeg-dev libopenjp2-7-dev libsasl2-dev python3-dev libldap2-dev libssl-dev
 
     - name: Install python dependencies
       run: |
         python3 -m pip install --upgrade pip setuptools wheel
-        pip3 install .[dev]
-        pip3 install Django==${{ matrix.django-version }} -U
+        pip3 install .[dev] "Django==${{ matrix.django-version }}"
 
     - name: Compile messages
       run: |
@@ -78,7 +95,7 @@ jobs:
 
     - name: Test with coverage
       run: |
-        coverage run --parallel-mode --concurrency=multiprocessing ./manage.py test --parallel -v 3
+        coverage run --parallel-mode --concurrency=multiprocessing ./manage.py test --parallel -v 1
         coverage combine
         coverage xml -o coverage.xml
 
@@ -115,8 +132,7 @@ jobs:
       - name: Install python dependencies
         run: |
           python3 -m pip install --upgrade pip setuptools wheel
-          pip3 install .[dev]
-          pip3 install Django==5.2.* -U
+          pip3 install .[dev] "Django==5.2.*"
 
       - name: Compile messages
         run: |
@@ -142,6 +158,12 @@ jobs:
           cache: 'npm'
           cache-dependency-path: 'package-lock.json'
 
+      - name: Cache Cypress binary
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/Cypress
+          key: cypress-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
       - name: Install frontend dependencies and build assets
         run: |
           npm ci
@@ -149,28 +171,34 @@ jobs:
 
       - name: Start Django server
         run: |
-          ./manage.py runserver 8000 > server.log 2>&1 &
-          sleep 10
+          ./manage.py runserver --noreload 8000 > server.log 2>&1 &
 
       - name: Wait for server to be ready
         run: |
           for i in {1..30}; do
-            if curl -s http://localhost:8000/ > /dev/null; then
+            if curl -sf http://localhost:8000/login/ > /dev/null; then
               echo "Server is ready!"
               exit 0
             fi
             echo "Waiting for server... ($i/30)"
-            sleep 2
+            sleep 1
           done
           echo "Server failed to start"
+          cat server.log
           exit 1
+
       - uses: browser-actions/setup-chrome@v2
 
       - name: Run Cypress tests
         run: |
-          npx cypress run --browser chrome --record --key ${{ secrets.CYPRESS_RECORD_KEY }}
+          if [ -n "${CYPRESS_RECORD_KEY:-}" ]; then
+            npx cypress run --browser chrome --record --key "$CYPRESS_RECORD_KEY"
+          else
+            npx cypress run --browser chrome
+          fi
         env:
           CYPRESS_baseUrl: http://localhost:8000
+          CYPRESS_RECORD_KEY: ${{ secrets.CYPRESS_RECORD_KEY }}
 
       - name: Upload Cypress screenshots
         uses: actions/upload-artifact@v7
@@ -180,12 +208,14 @@ jobs:
           path: cypress/screenshots
           if-no-files-found: ignore
 
-      - name: Upload Cypress videos
+      - name: Upload Cypress videos and server log
         uses: actions/upload-artifact@v7
-        if: always()
+        if: failure()
         with:
           name: cypress-videos
-          path: cypress/videos
+          path: |
+            cypress/videos
+            server.log
           if-no-files-found: ignore
 
   publish:

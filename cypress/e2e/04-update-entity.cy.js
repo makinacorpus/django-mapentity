@@ -21,6 +21,7 @@ describe('DummyModel Batch Update', () => {
 
         cy.get('#submit-id-save').click({force: true})
         cy.get('#confirm-submit').click({force: true})
+        cy.url({timeout: 10000}).should('include', '/dummymodel/list')
     })
 
 });

@@ -82,8 +82,9 @@ class DummyModelFactory(factory.django.DjangoModelFactory):
     def makinins(obj, create, extracted=None, **kwargs):
         if create:
             if extracted:
-                for tag in extracted:
-                    obj.tags.add(tag)
+                for manikin in extracted:
+                    manikin.dummy = obj
+                    manikin.save(update_fields=["dummy"])
             else:
                 ManikinModel.objects.create(dummy=obj)
 

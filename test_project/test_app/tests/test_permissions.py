@@ -11,10 +11,10 @@ from ..models import DummyModel
 
 
 class ModelPermissionsTest(TestCase):
-    def setUp(self):
-        self.ctype = ContentType.objects.get_for_model(DummyModel)
-
-        call_command("update_permissions_mapentity")
+    @classmethod
+    def setUpTestData(cls):
+        cls.ctype = ContentType.objects.get_for_model(DummyModel)
+        call_command("update_permissions_mapentity", verbosity=0)
 
     def test_model_permissions_were_created(self):
         permissions = Permission.objects.filter(content_type=self.ctype)
@@ -39,9 +39,9 @@ class ModelPermissionsTest(TestCase):
         all_codenames = internal_user.user_permissions.all().values_list(
             "codename", flat=True
         )
-        self.assertTrue("read_dummymodel" in all_codenames)
-        self.assertTrue("export_dummymodel" in all_codenames)
-        self.assertTrue("read_attachment" in all_codenames)
+        self.assertIn("read_dummymodel", all_codenames)
+        self.assertIn("export_dummymodel", all_codenames)
+        self.assertIn("read_attachment", all_codenames)
 
     def test_internal_user_permissions_work_as_others(self):
         internal_user = get_internal_user()
@@ -49,8 +49,9 @@ class ModelPermissionsTest(TestCase):
 
 
 class NavBarPermissionsTest(TestCase):
-    def setUp(self):
-        call_command("update_permissions_mapentity")
+    @classmethod
+    def setUpTestData(cls):
+        call_command("update_permissions_mapentity", verbosity=0)
 
     def test_navbar_permissions(self):
         user = UserFactory()

@@ -7,7 +7,7 @@ from django.contrib.staticfiles.storage import staticfiles_storage
 from django.core.exceptions import FieldDoesNotExist
 from django.template import Context, Template
 from django.template.exceptions import TemplateSyntaxError
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 from django.utils.timezone import make_aware
 from freezegun import freeze_time
 
@@ -107,7 +107,7 @@ class ValueTableTest(TestCase):
 
 
 @freeze_time("2021-12-12")
-class HumanizeTimesinceTest(TestCase):
+class HumanizeTimesinceTest(SimpleTestCase):
     def test_no_date(self):
         out = Template("{% load mapentity_tags %}{{ date|timesince }}").render(
             Context({"date": ""})
@@ -187,7 +187,7 @@ class HumanizeTimesinceTest(TestCase):
         self.assertEqual(out, "just a few seconds ago")
 
 
-class MediaStaticFallbackPathTest(TestCase):
+class MediaStaticFallbackPathTest(SimpleTestCase):
     def test_media_static_fallback_path(self):
         out = Template(
             "{% load mapentity_tags %}"
@@ -197,7 +197,9 @@ class MediaStaticFallbackPathTest(TestCase):
         self.assertEqual(staticfiles_storage.path("foo.png"), out)
 
     def test_media_static_find_path(self):
-        with open(os.path.join(settings.MEDIA_ROOT, "exist.png"), mode="wb") as f:
+        path = os.path.join(settings.MEDIA_ROOT, "exist.png")
+        self.addCleanup(lambda: os.remove(path) if os.path.exists(path) else None)
+        with open(path, mode="wb") as f:
             f.write(
                 b"iVBORw0KGgoAAAANSUhEUgAAAAUAAAAFCAYAAACNbyblAAAAHElEQVQI12P4//8/"
                 b"w38GIAXDIBKE0DHxgljNBAAO9TXL0Y4OHwAAAABJRU5ErkJggg=="
@@ -206,10 +208,10 @@ class MediaStaticFallbackPathTest(TestCase):
             "{% load mapentity_tags %}"
             '{% media_static_fallback_path "exist.png" "foo.png" %}'
         ).render(Context({}))
-        self.assertEqual(out, f.name)
+        self.assertEqual(out, path)
 
 
-class MediaStaticFallbackTest(TestCase):
+class MediaStaticFallbackTest(SimpleTestCase):
     def test_media_static_fallback(self):
         out = Template(
             "{% load mapentity_tags %}"
@@ -219,19 +221,20 @@ class MediaStaticFallbackTest(TestCase):
         self.assertEqual(out, "/static/foo.png")
 
     def test_media_static_find(self):
-        with open(os.path.join(settings.MEDIA_ROOT, "exist.png"), mode="wb") as f:
+        path = os.path.join(settings.MEDIA_ROOT, "exist.png")
+        self.addCleanup(lambda: os.remove(path) if os.path.exists(path) else None)
+        with open(path, mode="wb") as f:
             f.write(
                 b"iVBORw0KGgoAAAANSUhEUgAAAAUAAAAFCAYAAACNbyblAAAAHElEQVQI12P4//8/"
                 b"w38GIAXDIBKE0DHxgljNBAAO9TXL0Y4OHwAAAABJRU5ErkJggg=="
             )
-            out = Template(
-                "{% load mapentity_tags %}"
-                '{% media_static_fallback "exist.png" "foo.png" %}'
-            ).render(Context({}))
-            self.assertEqual(out, "/media/exist.png")
+        out = Template(
+            '{% load mapentity_tags %}{% media_static_fallback "exist.png" "foo.png" %}'
+        ).render(Context({}))
+        self.assertEqual(out, "/media/exist.png")
 
 
-class SmartIncludeTest(TestCase):
+class SmartIncludeTest(SimpleTestCase):
     def test_smart_include_no_argument(self):
         with self.assertRaisesRegex(
             TemplateSyntaxError, "'smart_include' tag requires one argument"

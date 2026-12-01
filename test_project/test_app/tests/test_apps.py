@@ -1,10 +1,10 @@
 from django.core.checks import Warning
-from django.test import TestCase, override_settings
+from django.test import SimpleTestCase, override_settings
 
 from mapentity.checks import check_old_config
 
 
-class OldConfigCheckTestCase(TestCase):
+class OldConfigCheckTestCase(SimpleTestCase):
     @override_settings()
     def test_no_warning_without_leaflet_config(self):
         """No warning when LEAFLET_CONFIG is not defined"""
