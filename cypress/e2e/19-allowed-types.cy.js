@@ -36,6 +36,7 @@ describe('AllowedTypesModel - Geometry field with allowed_types option', () => {
         cy.assertGeomFieldValue((data) => {
             expect(data.type).to.equal("Point");
         });
+        cy.waitForDrawDisabled('marker');
 
         // 2. Draw a LineString
         cy.get('#id_geom_draw_line').click();
