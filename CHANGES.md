@@ -1,6 +1,14 @@
 CHANGELOG
 =========
 
+9.3.0+dev      (XXXX-XX-XX)
+---------------------------
+
+**UI / UX**
+
+- Improve content scrolling on detail pages
+
+
 9.3.0          (2026-12-02)
 ---------------------------
 

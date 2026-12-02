@@ -128,6 +128,10 @@ document.addEventListener('DOMContentLoaded', function() {
      */
     function fillmax() {
         document.querySelectorAll('.scrollable').forEach(function(element) {
+            if (element.closest('.details-panel')) {
+                element.style.maxHeight = '';
+                return;
+            }
             if (window.innerWidth >= 992) {
                 // Calculation of the available height for the panels
                 const rect = element.getBoundingClientRect();
