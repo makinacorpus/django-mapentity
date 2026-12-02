@@ -837,7 +837,7 @@ tr.selected-row td {
     overflow-x: hidden;
     overflow-y: auto;
     transition: width 0.2s ease;
-    padding: 0.35rem 0;
+    padding: 0.2rem 0;
 }
 
 #entitylist .sidebar-sticky,
@@ -887,7 +887,7 @@ tr.selected-row td {
 }
 
 #entitylist .nav-link {
-    padding: 0.45rem 0.65rem;
+    padding: 0.2rem 0.5rem;
     min-width: 0;
     flex: 1 1 0%;
     overflow: hidden;
@@ -910,7 +910,7 @@ tr.selected-row td {
 }
 
 #entitylist .entitylist-label {
-    margin-left: 0.75rem;
+    margin-left: 0.5rem;
     font-size: 0.92rem;
     min-width: 0;
     flex: 1 1 auto;
@@ -926,15 +926,15 @@ tr.selected-row td {
 
 #entitylist .entitylist-add-btn {
     margin-left: auto;
-    margin-right: 0.5rem;
+    margin-right: 0.4rem;
     flex-shrink: 0;
-    padding: 0.15rem 0.4rem;
+    padding: 0.1rem 0.35rem;
     line-height: 1.2;
 }
 
 #entitylist.collapsed .nav-link {
     justify-content: center;
-    padding: 0.45rem 0.5rem;
+    padding: 0.2rem 0.4rem;
 }
 
 #entitylist.collapsed .entitylist-label,
