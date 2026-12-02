@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-30 20:48+0000\n"
+"POT-Creation-Date: 2026-12-02 10:28+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -96,6 +96,9 @@ msgstr "Erreur interne"
 msgid "Toggle menu"
 msgstr ""
 
+msgid "Close"
+msgstr ""
+
 msgid "Admin"
 msgstr "Admin"
 
@@ -132,6 +135,15 @@ msgstr "Critères choisis"
 msgid "No filter"
 msgstr "Aucun filtre"
 
+msgid "Map"
+msgstr "Carte"
+
+msgid "List"
+msgstr "Liste"
+
+msgid "Details"
+msgstr "Détails"
+
 #, python-format
 msgid "Do you really wish to delete <strong>%(object)s</strong> ?"
 msgstr "Voulez-vous vraiment supprimer <strong>%(object)s</strong> ?"
@@ -141,15 +153,6 @@ msgstr "Oui, supprimer"
 
 msgid "No, back to edit view"
 msgstr "Non, retour à la vue d'édition"
-
-msgid "Infos"
-msgstr ""
-
-msgid "Links"
-msgstr "Liens"
-
-msgid "Files"
-msgstr "Fichiers"
 
 msgid "Actions"
 msgstr "Actions"
@@ -178,6 +181,18 @@ msgstr "Dupliquer"
 msgid "You have not permission to duplicate this object."
 msgstr "Vous n'avez pas la permission de dupliquer cet objet."
 
+msgid "Infos"
+msgstr ""
+
+msgid "Linked objects"
+msgstr "Objets liés"
+
+msgid "Files"
+msgstr "Fichiers"
+
+msgid "Loading..."
+msgstr "Chargement ..."
+
 msgid "Date"
 msgstr "Date"
 
@@ -190,8 +205,11 @@ msgstr "Action"
 msgid "Full history"
 msgstr "Historique complet"
 
-msgid "Map"
-msgstr "Carte"
+msgid "Unable to load related objects."
+msgstr "Impossible de charger les objets liés"
+
+msgid "Retry"
+msgstr "Ré-essayer"
 
 msgid "Access to the requested resource is restricted"
 msgstr "L'accès à la ressource demandée est restreint"
@@ -292,19 +310,20 @@ msgid "Delete selected %(model)s"
 msgstr "Supprimer les %(model)s éléments sélectionnés"
 
 #, python-format
-msgid "%(count)d items deleted"
-msgstr "%(count)d éléments supprimés"
+msgid "%(count)d %(model)s deleted"
+msgstr "%(count)d %(model)s supprimé(s)"
 
 #, python-format
 msgid "Update selected %(model)s"
 msgstr "Modifier les %(model)s sélectionnés"
 
 #, python-format
-msgid "%(count)d items updated"
-msgstr "%(count)d éléments modifiés"
+msgid "%(count)d %(model)s updated"
+msgstr "%(count)d %(model)s mis à jour"
 
-msgid "Created"
-msgstr "Créé"
+#, python-format
+msgid "%(model)s \"%(object)s\" created"
+msgstr "%(model)s « %(object)s » créé(e)"
 
 msgid "Your form contains errors"
 msgstr "Le formulaire contient des erreurs"
@@ -329,16 +348,6 @@ msgstr "Pas de carte disponible pour cet objet."
 msgid "Edit %s"
 msgstr "Éditer %s"
 
-msgid "Saved"
-msgstr "Sauvegardé"
-
-msgid "At least one object must be selected"
-msgstr "AU moins un objet doit être sélectionné"
-
-#, python-format
-msgid "%(model)s \"%(object)s\" created"
-msgstr "%(model)s « %(object)s » créé(e)"
-
 #, python-format
 msgid "%(model)s \"%(object)s\" saved"
 msgstr "%(model)s « %(object)s » enregistré(e)"
@@ -347,16 +356,5 @@ msgstr "%(model)s « %(object)s » enregistré(e)"
 msgid "%(model)s \"%(object)s\" deleted"
 msgstr "%(model)s « %(object)s » supprimé(e)"
 
-#, python-format
-msgid "%(count)d %(model)s deleted"
-msgstr "%(count)d %(model)s supprimé(s)"
-
-#, python-format
-msgid "%(count)d %(model)s updated"
-msgstr "%(count)d %(model)s mis à jour"
-
-msgid "List"
-msgstr "Liste"
-
-msgid "Details"
-msgstr "Détails"
+msgid "At least one object must be selected"
+msgstr "AU moins un objet doit être sélectionné"

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-30 20:48+0000\n"
+"POT-Creation-Date: 2026-12-02 10:28+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -97,6 +97,9 @@ msgstr ""
 msgid "Toggle menu"
 msgstr ""
 
+msgid "Close"
+msgstr ""
+
 msgid "Admin"
 msgstr ""
 
@@ -133,6 +136,15 @@ msgstr ""
 msgid "No filter"
 msgstr ""
 
+msgid "Map"
+msgstr ""
+
+msgid "List"
+msgstr ""
+
+msgid "Details"
+msgstr ""
+
 #, python-format
 msgid "Do you really wish to delete <strong>%(object)s</strong> ?"
 msgstr ""
@@ -141,15 +153,6 @@ msgid "Yes, delete"
 msgstr ""
 
 msgid "No, back to edit view"
-msgstr ""
-
-msgid "Infos"
-msgstr ""
-
-msgid "Links"
-msgstr ""
-
-msgid "Files"
 msgstr ""
 
 msgid "Actions"
@@ -179,6 +182,18 @@ msgstr ""
 msgid "You have not permission to duplicate this object."
 msgstr ""
 
+msgid "Infos"
+msgstr ""
+
+msgid "Linked objects"
+msgstr ""
+
+msgid "Files"
+msgstr ""
+
+msgid "Loading..."
+msgstr ""
+
 msgid "Date"
 msgstr ""
 
@@ -191,7 +206,10 @@ msgstr ""
 msgid "Full history"
 msgstr ""
 
-msgid "Map"
+msgid "Unable to load related objects."
+msgstr ""
+
+msgid "Retry"
 msgstr ""
 
 msgid "Access to the requested resource is restricted"
@@ -293,7 +311,7 @@ msgid "Delete selected %(model)s"
 msgstr ""
 
 #, python-format
-msgid "%(count)d items deleted"
+msgid "%(count)d %(model)s deleted"
 msgstr ""
 
 #, python-format
@@ -301,10 +319,11 @@ msgid "Update selected %(model)s"
 msgstr ""
 
 #, python-format
-msgid "%(count)d items updated"
+msgid "%(count)d %(model)s updated"
 msgstr ""
 
-msgid "Created"
+#, python-format
+msgid "%(model)s \"%(object)s\" created"
 msgstr ""
 
 msgid "Your form contains errors"
@@ -330,7 +349,12 @@ msgstr ""
 msgid "Edit %s"
 msgstr ""
 
-msgid "Saved"
+#, python-format
+msgid "%(model)s \"%(object)s\" saved"
+msgstr ""
+
+#, python-format
+msgid "%(model)s \"%(object)s\" deleted"
 msgstr ""
 
 msgid "At least one object must be selected"
