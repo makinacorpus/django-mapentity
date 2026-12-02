@@ -751,9 +751,14 @@ class MapEntityDetail(ModelViewMixin, DetailView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         logentries_max = app_settings["ACTION_HISTORY_LENGTH"]
-        logentries = LogEntry.objects.filter(
-            content_type_id=self.object.get_content_type_id(), object_id=self.object.pk
-        ).order_by("-id")
+        logentries = (
+            LogEntry.objects.filter(
+                content_type_id=self.object.get_content_type_id(),
+                object_id=self.object.pk,
+            )
+            .select_related("user")
+            .order_by("-id")
+        )
         context["activetab"] = self.request.GET.get("tab")
         context["empty_map_message"] = _("No map available for this object.")
         context["logentries"] = logentries[:logentries_max]

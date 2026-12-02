@@ -1377,7 +1377,11 @@ Called on each render frame to track real-time dragging.
                         if (gm && gm.disableDraw) {
                             gm.disableDraw();
                             // Force a second time to be sure the UI follows
-                            setTimeout(() => gm.disableDraw(), 50);
+                            if (this.drawManager && this.drawManager.scheduleDisableDraw) {
+                                this.drawManager.scheduleDisableDraw(50);
+                            } else {
+                                setTimeout(() => gm.disableDraw(), 50);
+                            }
                         }
                         this._stopLiveDrawingTracking();
                     }
