@@ -1,6 +1,14 @@
 CHANGELOG
 =========
 
+9.2.1+dev      (XXXX-XX-XX)
+---------------------------
+
+**UI / UX**
+
+- Improve responsive for list views
+
+
 9.2.1          (2026-12-01)
 ---------------------------
 
