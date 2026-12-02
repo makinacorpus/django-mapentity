@@ -1,6 +1,14 @@
 CHANGELOG
 =========
 
+9.2.2+dev      (XXXX-XX-XX)
+---------------------------
+
+**Performances**
+
+- Lazy loading of related objects in detail views
+
+
 9.2.2          (2026-12-02)
 ---------------------------
 

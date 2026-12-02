@@ -95,7 +95,7 @@
             <li class="nav-item">
                 <a class="nav-link" id="tab-related-objects" href="#related-objects" data-toggle="tab">
                     <i class="bi-grid"></i>
-                    <span class="d-none d-sm-inline">{% trans "Links" %}</span>
+                    <span class="d-none d-sm-inline">{% trans "Linked objects" %}</span>
                 </a>
             </li>
             {% endblock related_objects_tab_nav %}
@@ -131,8 +131,15 @@
             </div>
 
             {% block related_objects_tab_content %}
-            <div id="related-objects" class="tab-pane">
+            <div id="related-objects" class="tab-pane"{% if lazy_related_objects %} data-related-objects-url="{{ object.get_detail_url }}?fragment=related-objects"{% endif %}>
+                {% if lazy_related_objects %}
+                <div class="related-objects-loading text-center py-4 text-muted">
+                    <div class="spinner-border spinner-border-sm mr-2" role="status" aria-hidden="true"></div>
+                    {% trans "Loading..." %}
+                </div>
+                {% else %}
                 {% smart_include "detail" %}
+                {% endif %}
             </div>
             {% endblock related_objects_tab_content %}
 
@@ -203,3 +210,71 @@
 </div><!-- col-md-5 -->
 
 {% endblock mainpanel %}
+
+{% block extrabody %}
+    {{ block.super }}
+    {% if lazy_related_objects %}
+    <script type="text/javascript">
+        (function () {
+            var pane = document.getElementById('related-objects');
+            if (!pane) return;
+            var url = pane.getAttribute('data-related-objects-url');
+            if (!url) return;
+            var loaded = false;
+            var loading = false;
+            var initialHtml = pane.innerHTML;
+
+            function loadRelatedObjects() {
+                if (loaded || loading) return;
+                loading = true;
+                pane.innerHTML = initialHtml;
+                fetch(url, {
+                    credentials: 'same-origin',
+                    headers: { 'X-Requested-With': 'XMLHttpRequest' }
+                })
+                .then(function (response) {
+                    if (!response.ok) {
+                        throw new Error('HTTP ' + response.status);
+                    }
+                    return response.text();
+                })
+                .then(function (html) {
+                    pane.innerHTML = html;
+                    loaded = true;
+                    loading = false;
+                    if (window.jQuery && window.jQuery.fn && window.jQuery.fn.tooltip) {
+                        window.jQuery(pane).find('[data-toggle="tooltip"]').tooltip();
+                    }
+                })
+                .catch(function () {
+                    loading = false;
+                    pane.innerHTML =
+                        '<div class="alert alert-warning mt-3">' +
+                        '{% filter escapejs %}{% trans "Unable to load related objects." %}{% endfilter %} ' +
+                        '<button type="button" class="btn btn-sm btn-outline-secondary ml-2 related-objects-retry">' +
+                        '{% filter escapejs %}{% trans "Retry" %}{% endfilter %}' +
+                        '</button></div>';
+                    var retryBtn = pane.querySelector('.related-objects-retry');
+                    if (retryBtn) {
+                        retryBtn.addEventListener('click', loadRelatedObjects);
+                    }
+                });
+            }
+
+            if (window.jQuery) {
+                window.jQuery('#tab-related-objects').on('shown.bs.tab', loadRelatedObjects);
+                window.jQuery(function () {
+                    if (pane.classList.contains('active') || pane.classList.contains('show')) {
+                        loadRelatedObjects();
+                    }
+                });
+            } else {
+                var tabEl = document.getElementById('tab-related-objects');
+                if (tabEl) {
+                    tabEl.addEventListener('click', loadRelatedObjects);
+                }
+            }
+        })();
+    </script>
+    {% endif %}
+{% endblock extrabody %}

@@ -503,6 +503,32 @@ class DetailViewTest(BaseTest):
         response = self.client.get(self.object.get_detail_url())
         self.assertContains(response, "<h3>Fragment dummymodel</h3>")
 
+    def test_related_objects_fragment_endpoint(self):
+        self.login_as_superuser()
+        response = self.client.get(
+            f"{self.object.get_detail_url()}?fragment=related-objects"
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(
+            response, template_name="mapentity/mapentity_detail_related_objects.html"
+        )
+        self.assertContains(response, "<h3>Fragment dummymodel</h3>")
+        self.assertNotContains(response, "<html")
+        self.assertNotIn("logentries", response.context)
+        self.assertNotIn("lazy_related_objects", response.context)
+
+    def test_lazy_related_objects_defers_fragment_rendering(self):
+        self.login_as_superuser()
+        with mock.patch.object(DummyDetail, "lazy_related_objects", True):
+            response = self.client.get(self.object.get_detail_url())
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.context["lazy_related_objects"])
+        self.assertContains(
+            response,
+            f'data-related-objects-url="{self.object.get_detail_url()}?fragment=related-objects"',
+        )
+        self.assertNotContains(response, "<h3>Fragment dummymodel</h3>")
+
 
 class MultiDeleteViewTest(BaseTest):
     @classmethod

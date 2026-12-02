@@ -643,6 +643,8 @@ class MapEntityDuplicate(ModelViewMixin, SingleObjectMixin, View):
 
 
 class MapEntityDetail(ModelViewMixin, DetailView):
+    lazy_related_objects = False
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         # Try to load template for each lang and object detail
@@ -654,7 +656,13 @@ class MapEntityDetail(ModelViewMixin, DetailView):
     def get_entity_kind(cls):
         return mapentity_models.ENTITY_DETAIL
 
+    def is_related_objects_fragment(self):
+        request = getattr(self, "request", None)
+        return request is not None and request.GET.get("fragment") == "related-objects"
+
     def get_template_names(self):
+        if self.is_related_objects_fragment():
+            return ["mapentity/mapentity_detail_related_objects.html"]
         default = super().get_template_names()
         return default + ["mapentity/mapentity_detail.html"]
 
@@ -750,6 +758,9 @@ class MapEntityDetail(ModelViewMixin, DetailView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
+        if self.is_related_objects_fragment():
+            return context
+        context["lazy_related_objects"] = self.lazy_related_objects
         logentries_max = app_settings["ACTION_HISTORY_LENGTH"]
         logentries = (
             LogEntry.objects.filter(
