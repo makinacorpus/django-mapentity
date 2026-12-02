@@ -108,9 +108,11 @@ document.addEventListener('DOMContentLoaded', function() {
 
         window.MapEntity.dt = mainDatatable;
 
-        var paging = document.getElementsByClassName('dt-paging')[0];
-        paging.classList.add('d-flex', 'flex-row-reverse');
-        document.getElementById('list-download-toolbar').appendChild(paging);
+        const paging = document.getElementsByClassName('dt-paging')[0];
+        const paginationContainer = document.getElementById('list-pagination-toolbar') || document.getElementById('list-download-toolbar');
+        if (paging && paginationContainer) {
+            paginationContainer.appendChild(paging);
+        }
 
         // custom search field
         const searchInput = document.getElementById('object-list-search');
@@ -124,7 +126,7 @@ document.addEventListener('DOMContentLoaded', function() {
        });
 
         // trigger a call to the format url
-        document.querySelectorAll('#list-download-toolbar button').forEach(button => {
+        document.querySelectorAll('#list-download-toolbar button[name]').forEach(button => {
             button.addEventListener('click', function () {
                 const can_export = document.querySelectorAll('#list-download-toolbar .btn-group.disabled').length === 0;
                 const format = this.getAttribute('name');

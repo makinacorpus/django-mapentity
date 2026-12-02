@@ -101,24 +101,27 @@
                     </tbody>
                 </table>
 
-                <div id="list-download-toolbar" class="d-flex justify-content-between align-text-bottom" role="toolbar" aria-label="">
-                    <div class="btn-group {% if not can_export %}disabled{% endif %}">
-                        <button class="btn btn-light btn-sm" name="csv" title="{% trans 'CSV' %}">
-                            <img src="{% static 'paperclip/fileicons/csv.png' %}" alt="">
-                        </button>
-                        <button class="btn btn-light btn-sm" name="shp" title="{% trans 'Shapefile' %}">
-                            <img src="{% static 'paperclip/fileicons/shp.png' %}" alt="">
-                        </button>
-                        <button class="btn btn-light btn-sm" name="gpx" title="{% trans 'GPX' %}">
-                            <img src="{% static 'paperclip/fileicons/gpx.png' %}" alt="">
-                        </button>
-                        <div class="input-group-prepend">
-                            <div class="input-group-text" id="btnGroupAddon">
-                                <i class="bi bi-search"></i>
+                <div id="list-footer" class="d-flex flex-column flex-md-row flex-md-wrap justify-content-md-between align-items-stretch align-items-md-center">
+                    <div id="list-download-toolbar" class="d-flex align-items-center" role="toolbar" aria-label="">
+                        <div class="btn-group {% if not can_export %}disabled{% endif %}">
+                            <button class="btn btn-light btn-sm" name="csv" title="{% trans 'CSV' %}">
+                                <img src="{% static 'paperclip/fileicons/csv.png' %}" alt="">
+                            </button>
+                            <button class="btn btn-light btn-sm" name="shp" title="{% trans 'Shapefile' %}">
+                                <img src="{% static 'paperclip/fileicons/shp.png' %}" alt="">
+                            </button>
+                            <button class="btn btn-light btn-sm" name="gpx" title="{% trans 'GPX' %}">
+                                <img src="{% static 'paperclip/fileicons/gpx.png' %}" alt="">
+                            </button>
+                            <div class="input-group-prepend">
+                                <div class="input-group-text" id="btnGroupAddon">
+                                    <i class="bi bi-search"></i>
+                                </div>
                             </div>
+                            <input id="object-list-search" type="text" class="form-control" placeholder="{% trans 'Search' %}" aria-label="{% trans 'Search' %}" aria-describedby="btnGroupAddon">
                         </div>
-                        <input id="object-list-search" type="text" class="form-control" placeholder="{% trans 'Search' %}" aria-label="Input group example" aria-describedby="btnGroupAddon">
                     </div>
+                    <div id="list-pagination-toolbar" class="d-flex justify-content-center justify-content-md-end" role="navigation" aria-label=""></div>
                 </div>
                 {% endblock mainlist %}
             </div>

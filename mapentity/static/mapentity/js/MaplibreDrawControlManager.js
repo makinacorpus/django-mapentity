@@ -9,6 +9,8 @@ class MaplibreDrawControlManager {
         this._activeFieldId = null;
         // Container for custom buttons by field
         this._customButtonsContainer = null;
+        // Pending deferred disableDraw timer
+        this._disableDrawTimer = null;
         this._initializeGeoman();
     }
 
@@ -378,6 +380,9 @@ class MaplibreDrawControlManager {
         // Mark the field as active BEFORE activating the drawing mode
         this._activeFieldId = fieldId;
 
+        // Cancel any pending deferred disableDraw from a previous creation
+        this.cancelScheduledDisableDraw();
+
         // Deactivate any active drawing mode first
         if (this.geoman && this.geoman.disableDraw) {
             this.geoman.disableDraw();
@@ -386,6 +391,32 @@ class MaplibreDrawControlManager {
         // Activate the Geoman drawing mode for this shape
         if (this.geoman && this.geoman.enableDraw) {
             this.geoman.enableDraw(shape);
+        }
+    }
+
+    /**
+     * Schedules a deferred disableDraw() to ensure the Geoman UI stays in sync
+     * after feature creation, cancelling any previously scheduled timer.
+     * @param {number} delayMs
+     */
+    scheduleDisableDraw(delayMs = 50) {
+        this.cancelScheduledDisableDraw();
+        this._disableDrawTimer = setTimeout(() => {
+            this._disableDrawTimer = null;
+            if (this.geoman && this.geoman.disableDraw) {
+                this.geoman.disableDraw();
+            }
+        }, delayMs);
+    }
+
+    /**
+     * Cancels a pending deferred disableDraw() call so it does not abort a
+     * newly activated drawing mode.
+     */
+    cancelScheduledDisableDraw() {
+        if (this._disableDrawTimer !== null) {
+            clearTimeout(this._disableDrawTimer);
+            this._disableDrawTimer = null;
         }
     }
 
