@@ -828,7 +828,7 @@ tr.selected-row td {
 
 /*** Left menu ***/
 #entitylist {
-    width: 230px;
+    width: 250px;
     flex-shrink: 0;
     border-right: 1px solid #dee2e6;
     height: 100%;
@@ -838,6 +838,13 @@ tr.selected-row td {
     overflow-y: auto;
     transition: width 0.2s ease;
     padding: 0.35rem 0;
+}
+
+#entitylist .sidebar-sticky,
+#entitylist .nav {
+    width: 100%;
+    max-width: 100%;
+    flex-wrap: nowrap;
 }
 
 #entitylist.collapsed {
@@ -863,6 +870,9 @@ tr.selected-row td {
 }
 
 #entitylist .nav-item {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
     border-left: 3px solid transparent;
     transition: background-color 0.15s ease, border-color 0.15s ease;
 }
@@ -879,6 +889,8 @@ tr.selected-row td {
 #entitylist .nav-link {
     padding: 0.45rem 0.65rem;
     min-width: 0;
+    flex: 1 1 0%;
+    overflow: hidden;
     color: #343a40;
     text-decoration: none;
 }
@@ -900,6 +912,8 @@ tr.selected-row td {
 #entitylist .entitylist-label {
     margin-left: 0.75rem;
     font-size: 0.92rem;
+    min-width: 0;
+    flex: 1 1 auto;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -911,6 +925,7 @@ tr.selected-row td {
 }
 
 #entitylist .entitylist-add-btn {
+    margin-left: auto;
     margin-right: 0.5rem;
     flex-shrink: 0;
     padding: 0.15rem 0.4rem;
