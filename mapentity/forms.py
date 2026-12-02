@@ -299,11 +299,13 @@ class MapEntityForm(TranslatedModelForm):
                 primary_geomfields.append(gf)
 
         has_geomfield = len(self.geomfields) > 0
-        leftpanel_css = "col-12"
+        leftcol_css = "form-left-panel col-12"
         if has_geomfield:
-            leftpanel_css = "col-12 col-sm-6 col-lg-5"
+            leftcol_css = "form-left-panel col-12 col-md-6 col-lg-5"
+
+        modelfields_css = "form-fields"
         if self.leftpanel_scrollable:
-            leftpanel_css += " scrollable"
+            modelfields_css += " scrollable"
 
         # Secondary geomfields are rendered as raw HTML (not crispyfied)
         # and placed hidden in the left panel
@@ -317,21 +319,13 @@ class MapEntityForm(TranslatedModelForm):
         if secondary_fields_html:
             leftpanel_contents.append(HTML(secondary_fields_html))
 
-        leftpanel = Div(
+        form_header = HTML('{% include "mapentity/_mapentity_form_header.html" %}')
+
+        modelfields = Div(
             *leftpanel_contents,
-            css_class=leftpanel_css,
+            css_class=modelfields_css,
             css_id="modelfields",
         )
-
-        rightpanel = tuple()
-        if has_geomfield:
-            rightpanel = (
-                Div(
-                    *primary_geomfields,
-                    css_class="col-12 col-sm-6 col-lg-7",
-                    css_id="geomfield",
-                ),
-            )
 
         # Create form actions
         # crispy_form bootstrap4 template is overridden
@@ -342,6 +336,23 @@ class MapEntityForm(TranslatedModelForm):
             template="mapentity/crispy_bootstrap4/bootstrap4/layout/formactions.html",
         )
 
+        leftpanel = Div(
+            form_header,
+            modelfields,
+            formactions,
+            css_class=leftcol_css,
+        )
+
+        rightpanel = tuple()
+        if has_geomfield:
+            rightpanel = (
+                Div(
+                    *primary_geomfields,
+                    css_class="form-map-panel col-12 col-md-6 col-lg-7",
+                    css_id="geomfield",
+                ),
+            )
+
         # Main form layout
         self.helper.help_text_inline = True
         self.helper.form_class = "form-horizontal mapentity-form"
@@ -350,10 +361,9 @@ class MapEntityForm(TranslatedModelForm):
         self.helper.field_class = "controls col-md-9"
         self.helper.layout = Layout(
             Div(
-                Div(leftpanel, *rightpanel, css_class="row"),
-                css_class="container-fluid",
+                Div(leftpanel, *rightpanel, css_class="row form-layout-row"),
+                css_class="container-fluid form-layout-container",
             ),
-            formactions,
         )
 
     def __replace_translatable_fields(self, fieldslayout):
