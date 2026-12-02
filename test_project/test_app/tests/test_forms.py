@@ -35,6 +35,22 @@ class DummyForm(MapEntityForm):
         fields = "__all__"
 
 
+class NonScrollableDummyForm(MapEntityForm):
+    leftpanel_scrollable = False
+
+    class Meta:
+        model = DummyModel
+        fields = "__all__"
+
+
+class NoGeomDummyForm(MapEntityForm):
+    geomfields = []
+
+    class Meta:
+        model = DummyModel
+        fields = ["name", "short_description"]
+
+
 class ComplexmodelForm(MapEntityForm):
     extra_field_queryset = forms.ModelMultipleChoiceField(
         label="Extra field",
@@ -70,15 +86,62 @@ class MapEntityFormTest(TestCase):
         delete_url = self.sample_object.get_delete_url()
         form = DummyForm(instance=self.sample_object)
         self.assertTrue(form.can_delete)
+        form_actions = form.helper.layout[0][0][0][2]
         self.assertTrue(
             (f'<a class="btn btn-danger delete" href="{delete_url}">')
-            in form.helper.layout[1][0].html
+            in form_actions[0].html
         )
         form = DummyForm(instance=self.sample_object, can_delete=False)
         self.assertFalse(form.can_delete)
+        form_actions = form.helper.layout[0][0][0][2]
         self.assertTrue(
-            '<a class="btn disabled delete" href="#">' in form.helper.layout[1][0].html
+            '<a class="btn disabled delete" href="#">' in form_actions[0].html
         )
+
+    def test_form_layout_with_geomfield(self):
+        form = DummyForm(instance=self.sample_object)
+        self.assertEqual(len(form.helper.layout), 1)
+
+        container = form.helper.layout[0]
+        self.assertIn("form-layout-container", container.css_class)
+        row = container[0]
+        self.assertIn("form-layout-row", row.css_class)
+        self.assertEqual(len(row), 2)
+
+        left_panel, right_panel = row[0], row[1]
+        self.assertIn("form-left-panel", left_panel.css_class)
+        self.assertIn("col-md-6", left_panel.css_class)
+        self.assertIn("col-lg-5", left_panel.css_class)
+        self.assertEqual(len(left_panel), 3)
+
+        header, modelfields, form_actions = left_panel[0], left_panel[1], left_panel[2]
+        self.assertIn("mapentity/_mapentity_form_header.html", header.html)
+        self.assertEqual(modelfields.css_id, "modelfields")
+        self.assertIn("scrollable", modelfields.css_class)
+        self.assertIn("form-actions", form_actions.css_class)
+
+        self.assertEqual(right_panel.css_id, "geomfield")
+        self.assertIn("form-map-panel", right_panel.css_class)
+        self.assertIn("col-md-6", right_panel.css_class)
+        self.assertIn("col-lg-7", right_panel.css_class)
+
+    def test_form_layout_non_scrollable(self):
+        form = NonScrollableDummyForm(instance=self.sample_object)
+        modelfields = form.helper.layout[0][0][0][1]
+        self.assertEqual(modelfields.css_id, "modelfields")
+        self.assertNotIn("scrollable", modelfields.css_class)
+
+    def test_form_layout_without_geomfield(self):
+        form = NoGeomDummyForm(instance=self.sample_object)
+        row = form.helper.layout[0][0]
+        self.assertEqual(len(row), 1)
+
+        left_panel = row[0]
+        self.assertEqual(left_panel.css_class, "form-left-panel col-12")
+        self.assertEqual(len(left_panel), 3)
+        self.assertIn("mapentity/_mapentity_form_header.html", left_panel[0].html)
+        self.assertEqual(left_panel[1].css_id, "modelfields")
+        self.assertIn("form-actions", left_panel[2].css_class)
 
     def test_translated_fields_layout(self):
         # Test fields for sublanguages are correctly overridden in forms

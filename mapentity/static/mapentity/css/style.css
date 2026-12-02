@@ -252,15 +252,21 @@ body > nav.navbar .navbar-nav {
 @media (min-width: 768px) {
     html,
     body[data-viewname="list"],
-    body[data-viewname="detail"] {
+    body[data-viewname="detail"],
+    body[data-viewname="add"],
+    body[data-viewname="update"] {
         height: 100%;
     }
 
-    body:not(.screamshot)[data-viewname="detail"] {
+    body:not(.screamshot)[data-viewname="detail"],
+    body:not(.screamshot)[data-viewname="add"],
+    body:not(.screamshot)[data-viewname="update"] {
         overflow: hidden;
     }
 
     body[data-viewname="detail"] #page-content-wrapper > #container,
+    body[data-viewname="add"] #page-content-wrapper > #container,
+    body[data-viewname="update"] #page-content-wrapper > #container,
     body[data-viewname="list"] #page-content-wrapper > .list-container {
         flex: 1 1 auto;
         min-height: 0;
@@ -273,6 +279,8 @@ body > nav.navbar .navbar-nav {
     }
 
     body[data-viewname="detail"] #mainpanel,
+    body[data-viewname="add"] #mainpanel,
+    body[data-viewname="update"] #mainpanel,
     body[data-viewname="list"] .list-container > #mainpanel {
         flex: 1 1 auto;
         min-height: 0;
@@ -1194,9 +1202,17 @@ body.screamshot .maplibregl-ctrl-scale {
 
 .form-panel {
     flex-basis: 100%;
+    max-width: 100%;
+}
+.form-layout-container {
+    padding-left: 0;
+    padding-right: 0;
+}
+.form-layout-row {
+    margin-left: 0;
+    margin-right: 0;
 }
 .form-panel .scrollable {
-    height: calc(100vh - 140px - 1rem);
     padding-bottom: 20px;
 }
 .form-actions {
@@ -1205,13 +1221,128 @@ body.screamshot .maplibregl-ctrl-scale {
 
 .form-panel .form-actions {
     background-color: var(--light);
+    border-top: 1px solid #dee2e6;
     padding: .5rem 15px;
     display: flex;
-    position: fixed;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    width: 100%;
+    align-items: center;
+    flex-shrink: 0;
+}
+
+@media (min-width: 768px) {
+    body[data-viewname="add"] .form-panel,
+    body[data-viewname="update"] .form-panel {
+        flex: 1 1 auto;
+        height: 100%;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+        width: 100%;
+    }
+
+    body[data-viewname="add"] .form-panel > form,
+    body[data-viewname="update"] .form-panel > form {
+        flex: 1 1 auto;
+        min-height: 0;
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+    }
+
+    body[data-viewname="add"] .form-layout-container,
+    body[data-viewname="update"] .form-layout-container {
+        flex: 1 1 auto;
+        min-height: 0;
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+    }
+
+    body[data-viewname="add"] .form-layout-row,
+    body[data-viewname="update"] .form-layout-row {
+        flex: 1 1 auto;
+        min-height: 0;
+        height: 100%;
+        flex-wrap: nowrap;
+    }
+
+    body[data-viewname="add"] .form-left-panel,
+    body[data-viewname="update"] .form-left-panel {
+        height: 100%;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+    }
+
+    body[data-viewname="add"] .form-left-panel > .entity-header,
+    body[data-viewname="update"] .form-left-panel > .entity-header {
+        flex-shrink: 0;
+    }
+
+    body[data-viewname="add"] .form-left-panel > #modelfields,
+    body[data-viewname="update"] .form-left-panel > #modelfields {
+        flex: 1 1 auto;
+        min-height: 0;
+    }
+
+    body[data-viewname="add"] .form-left-panel > #modelfields.scrollable,
+    body[data-viewname="update"] .form-left-panel > #modelfields.scrollable {
+        height: auto;
+        overflow-y: auto;
+        overflow-x: hidden;
+        padding-top: 0.25rem;
+    }
+
+    body[data-viewname="add"] .form-left-panel > #modelfields:not(.scrollable),
+    body[data-viewname="update"] .form-left-panel > #modelfields:not(.scrollable) {
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+    }
+
+    body[data-viewname="add"] .form-left-panel > #modelfields:not(.scrollable) > div,
+    body[data-viewname="update"] .form-left-panel > #modelfields:not(.scrollable) > div {
+        flex: 1 1 auto;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+    }
+
+    body[data-viewname="add"] .form-left-panel > #modelfields:not(.scrollable) .nav-tabs,
+    body[data-viewname="update"] .form-left-panel > #modelfields:not(.scrollable) .nav-tabs {
+        flex-shrink: 0;
+    }
+
+    body[data-viewname="add"] .form-left-panel > #modelfields:not(.scrollable) .tab-content,
+    body[data-viewname="update"] .form-left-panel > #modelfields:not(.scrollable) .tab-content {
+        flex: 1 1 auto;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+    }
+
+    body[data-viewname="add"] .form-left-panel > #modelfields:not(.scrollable) .tab-content > .tab-pane.active,
+    body[data-viewname="update"] .form-left-panel > #modelfields:not(.scrollable) .tab-content > .tab-pane.active {
+        flex: 1 1 auto;
+        min-height: 0;
+        height: auto;
+        overflow-y: auto;
+        overflow-x: hidden;
+        padding-top: 0.5rem;
+    }
+
+    .form-left-panel > .form-actions {
+        position: static;
+        width: auto;
+        margin: 0 -15px;
+    }
+
+    body[data-viewname="add"] .form-map-panel,
+    body[data-viewname="update"] .form-map-panel {
+        height: 100%;
+        min-height: 0;
+        padding: 0;
+        border-left: 1px solid #dee2e6;
+    }
 }
 
 label.requiredField {
@@ -1339,15 +1470,28 @@ label.requiredField .asteriskField {
 
 /* Form layout */
 
-#geomfield .leaflet-container,
-#geomfield .form-group,
-#geomfield .controls {
-    height: calc(100vh - 120px);
-    margin-left: 0;
+#geomfield {
+    position: relative;
+    padding: 0;
+}
+
+#geomfield .form-group {
+    height: 100%;
+    margin: 0;
 }
 
 #geomfield .controls {
+    height: 100%;
+    margin-left: 0;
+    padding: 0;
+    flex: 0 0 100%;
     max-width: 100%;
+}
+
+#geomfield .leaflet-container,
+#geomfield .maplibre-map {
+    height: 100%;
+    width: 100%;
 }
 
 #geomfield .form-group.error .help-block {
@@ -1389,13 +1533,27 @@ TODO: please help;
 }
 
 /* Form for mobile */
-@media (max-width: 767px) {
+@media (max-width: 767.98px) {
     .form-panel {
         padding-bottom: 60px;
     }
     .form-panel .scrollable {
-            height: auto;
-            overflow: inherit;
+        height: auto;
+        overflow: inherit;
+    }
+    .form-panel .form-actions {
+        position: fixed;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        width: 100%;
+        z-index: 1020;
+    }
+    #geomfield .form-group,
+    #geomfield .controls,
+    #geomfield .leaflet-container,
+    #geomfield .maplibre-map {
+        height: 350px;
     }
 }
 

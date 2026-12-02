@@ -128,7 +128,7 @@ document.addEventListener('DOMContentLoaded', function() {
      */
     function fillmax() {
         document.querySelectorAll('.scrollable').forEach(function(element) {
-            if (element.closest('.details-panel')) {
+            if (element.closest('.details-panel') || element.closest('.form-left-panel')) {
                 element.style.maxHeight = '';
                 return;
             }

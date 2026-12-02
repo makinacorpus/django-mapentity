@@ -7,6 +7,7 @@ CHANGELOG
 **UI / UX**
 
 - Improve content scrolling on detail pages
+- Form view coherence according to list and detail views
 
 
 9.3.0          (2026-12-02)
