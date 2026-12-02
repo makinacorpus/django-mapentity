@@ -529,6 +529,60 @@ class DetailViewTest(BaseTest):
         )
         self.assertNotContains(response, "<h3>Fragment dummymodel</h3>")
 
+    def test_sidebar_contains_add_buttons_for_menu_entities(self):
+        self.login_as_superuser()
+        response = self.client.get(self.object.get_detail_url())
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'id="entitylist"')
+        self.assertContains(response, "entitylist-add-btn")
+        self.assertContains(
+            response,
+            f'href="{DummyModel.get_add_url()}"',
+        )
+
+
+class FormViewLayoutTest(BaseTest):
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.object = DummyModelFactory.create(name="dumber")
+
+    def test_create_view_renders_split_layout_with_header_and_actions_in_left_panel(
+        self,
+    ):
+        self.login_as_superuser()
+        response = self.client.get(DummyModel.get_add_url())
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, "mapentity/_mapentity_form_header.html")
+        content = response.content.decode()
+        self.assertIn('data-viewname="add"', content)
+        self.assertEqual(content.count("entity-header-title"), 1)
+
+        left_pos = content.index("form-left-panel")
+        header_pos = content.index("entity-header")
+        fields_pos = content.index('id="modelfields"')
+        actions_pos = content.index("form-actions")
+        map_pos = content.index('id="geomfield"')
+        self.assertTrue(left_pos < header_pos < fields_pos < actions_pos < map_pos)
+
+    def test_update_view_renders_split_layout_with_header_and_actions_in_left_panel(
+        self,
+    ):
+        self.login_as_superuser()
+        response = self.client.get(self.object.get_update_url())
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, "mapentity/_mapentity_form_header.html")
+        content = response.content.decode()
+        self.assertIn('data-viewname="update"', content)
+        self.assertEqual(content.count("entity-header-title"), 1)
+
+        left_pos = content.index("form-left-panel")
+        header_pos = content.index("entity-header")
+        fields_pos = content.index('id="modelfields"')
+        actions_pos = content.index("form-actions")
+        map_pos = content.index('id="geomfield"')
+        self.assertTrue(left_pos < header_pos < fields_pos < actions_pos < map_pos)
+
 
 class MultiDeleteViewTest(BaseTest):
     @classmethod
