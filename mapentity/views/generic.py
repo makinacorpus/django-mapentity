@@ -657,7 +657,8 @@ class MapEntityDetail(ModelViewMixin, DetailView):
         return mapentity_models.ENTITY_DETAIL
 
     def is_related_objects_fragment(self):
-        return self.request.GET.get("fragment") == "related-objects"
+        request = getattr(self, "request", None)
+        return request is not None and request.GET.get("fragment") == "related-objects"
 
     def get_template_names(self):
         if self.is_related_objects_fragment():
