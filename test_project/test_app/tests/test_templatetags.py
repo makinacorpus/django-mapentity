@@ -20,13 +20,18 @@ class ValueListTest(TestCase):
         out = Template("{% load mapentity_tags %}{% valuelist items %}").render(
             Context({"items": []})
         )
-        self.assertEqual(out.strip(), '<span class="none">None</span>')
+        self.assertEqual(
+            out.strip(), '<span class="none text-muted font-italic">None</span>'
+        )
 
     def test_simple_usage_outputs_list_of_items(self):
         out = Template("{% load mapentity_tags %}{% valuelist items %}").render(
             Context({"items": ["blah"]})
         )
-        self.assertEqual(out.strip(), """<ul>\n    <li>blah</li>\n    </ul>""")
+        self.assertEqual(
+            out.strip(),
+            """<ul class="list-unstyled mb-0 mapentity-valuelist">\n    <li>blah</li>\n    </ul>""",
+        )
 
     def test_can_specify_field_to_be_used(self):
         obj = DummyModelFactory.create(name="blah")
@@ -36,7 +41,7 @@ class ValueListTest(TestCase):
         self.assertHTMLEqual(
             out,
             f"""
-                             <ul><li class="hoverable" data-modelname="dummymodel" data-pk="{obj.pk}">
+                             <ul class="list-unstyled mb-0 mapentity-valuelist"><li class="hoverable" data-modelname="dummymodel" data-pk="{obj.pk}">
                              <a href="/dummymodel/{obj.pk}/">blah</a></li></ul>""",
         )
 
@@ -89,7 +94,9 @@ class ValueTableTest(TestCase):
         out = Template("{% load mapentity_tags %}{% valuetable dummys %}").render(
             Context({"dummys": DummyModel.objects.all()})
         )
-        self.assertHTMLEqual(out, '<span class="none">None</span>')
+        self.assertHTMLEqual(
+            out, '<span class="none text-muted font-italic">None</span>'
+        )
 
     def test_simple_usage_outputs_list_of_items(self):
         dummy = DummyModelFactory.create(name="foo")
@@ -99,10 +106,10 @@ class ValueTableTest(TestCase):
         self.assertHTMLEqual(
             out,
             f"""
-                             <table class="table"><thead><tr><th class="name">Name</th></tr>
+                             <div class="table-responsive"><table class="table table-sm table-hover mb-0 mapentity-valuetable"><thead class="thead-light"><tr><th class="name">Name</th></tr>
                              </thead><tbody><tr class="hoverable" data-modelname="dummymodel"
                               data-pk="{dummy.pk}"><td><a href="/dummymodel/{dummy.pk}/">
-                              foo</a></td></tr></tbody></table>""",
+                              foo</a></td></tr></tbody></table></div>""",
         )
 
 

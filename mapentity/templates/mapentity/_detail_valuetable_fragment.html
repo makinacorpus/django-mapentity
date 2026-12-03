@@ -1,28 +1,30 @@
 {% load i18n %}
 {% if records %}
-    <table class="table">
-        <thead>
-            <tr>
-            {% for column in columns %}
-            <th class="{{ column.name }}">{{ column.text }}</th>
+    <div class="table-responsive">
+        <table class="table table-sm table-hover mb-0 mapentity-valuetable">
+            <thead class="thead-light">
+                <tr>
+                {% for column in columns %}
+                <th class="{{ column.name }}">{{ column.text }}</th>
+                {% endfor %}
+                </tr>
+            </thead>
+            <tbody>
+            {% for record in records %}
+                <tr {% if modelname and record.pk %}class="hoverable" data-modelname="{{ modelname }}" data-pk="{{ record.pk }}"{% endif %}>
+                    {% for attr in record.attrs %}
+                    <td>
+                        {% if forloop.first and record.enumeration %}
+                          <span class="enumeration-value">{{ record.enumeration }}.&nbsp;</span>
+                        {% endif %}
+                        {{ attr|safe }}
+                    </td>
+                    {% endfor %}
+                </tr>
             {% endfor %}
-            </tr>
-        </thead>
-    <tbody>
-    {% for record in records %}
-        <tr {% if modelname and record.pk %}class="hoverable" data-modelname="{{ modelname }}" data-pk="{{ record.pk }}"{% endif %}>
-            {% for attr in record.attrs %}
-            <td>
-                {% if forloop.first and record.enumeration %}
-                  <span class="enumeration-value">{{ record.enumeration }}.&nbsp;</span>
-                {% endif %}
-                {{ attr|safe }}
-            </td>
-            {% endfor %}
-        </tr>
-    {% endfor %}
-    </tbody>
-    </table>
+            </tbody>
+        </table>
+    </div>
 {% else %}
-    <span class="none">{% trans "None" %}</span>
+    <span class="none text-muted font-italic">{% trans "None" %}</span>
 {% endif %}
