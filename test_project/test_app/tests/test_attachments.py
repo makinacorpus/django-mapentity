@@ -94,9 +94,9 @@ class EntityAttachmentTestCase(TestCase):
             response = view(request, pk=self.object.pk)
             html = response.render()
         self.assertIn(b"Submit attachment", html.content)
-        self.assertIn(
-            f'<form action="/paperclip/add-for/test_app/dummymodel/{self.object.pk}/'.encode(),
-            html.content,
+        self.assertRegex(
+            html.content.decode(),
+            rf'<form\s+action="/paperclip/add-for/test_app/dummymodel/{self.object.pk}/"',
         )
 
 
