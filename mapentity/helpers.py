@@ -1,10 +1,11 @@
 import json
 import logging
 import math
+import re
 import string
 import time
 from mimetypes import types_map
-from urllib.parse import quote, urljoin
+from urllib.parse import quote, urljoin, urlparse
 
 import bs4
 import requests
@@ -18,6 +19,7 @@ from django.template.exceptions import TemplateDoesNotExist
 from django.template.loader import get_template
 from django.urls import resolve
 from django.utils.translation import get_language
+from django.utils.translation import gettext as _
 
 from .settings import API_SRID, app_settings
 from .tokens import TokenManager
@@ -80,12 +82,137 @@ def is_file_uptodate(path, date_update, delete_empty=True):
     return modified > date_update
 
 
-def get_source(url, headers):
+class CaptureError(Exception):
+    """Explicit error raised when a Screamshotter capture fails."""
+
+
+def _sanitize_url(url):
+    """Return URL without query parameters (avoids leaking auth_token/context)."""
+    parsed = urlparse(url)
+    if parsed.scheme and parsed.netloc:
+        return f"{parsed.scheme}://{parsed.netloc}{parsed.path}"
+    return url.split("?", 1)[0]
+
+
+def _extract_response_error(response):
+    """Extract error text from a Screamshotter HTTP response."""
+    if response is None:
+        return ""
+    try:
+        data = response.json()
+        if isinstance(data, dict):
+            if "errors" in data:
+                return str(data["errors"])
+            return json.dumps(data)
+        return str(data)
+    except (ValueError, TypeError):
+        return getattr(response, "text", "") or ""
+
+
+def _diagnose_capture_error(exc, target_url, selector=None):
+    """Build a human-readable diagnostic message for a Screamshotter failure."""
+    server = app_settings["CAPTURE_SERVER"]
+    safe_target = _sanitize_url(target_url)
+
+    if isinstance(exc, requests.exceptions.Timeout):
+        return _(
+            "Screenshot failed: Screamshotter timed out (%(server)s). "
+            "Please check that the service is responsive."
+        ) % {"server": server}
+
+    if isinstance(exc, requests.exceptions.ConnectionError):
+        return _(
+            "Screenshot failed: unable to reach Screamshotter server (%(server)s). "
+            "Please check CAPTURE_SERVER and ensure the service is running."
+        ) % {"server": server}
+
+    if isinstance(exc, requests.exceptions.HTTPError):
+        response = exc.response
+        status_code = response.status_code if response is not None else "unknown"
+        detail = _extract_response_error(response)
+
+        # Screamshotter could not reach the MapEntity application host
+        host_error_markers = (
+            "ERR_NAME_NOT_RESOLVED",
+            "ERR_CONNECTION_REFUSED",
+            "ERR_CONNECTION_TIMED_OUT",
+            "ERR_ADDRESS_UNREACHABLE",
+            "ERR_EMPTY_RESPONSE",
+            "net::ERR_",
+        )
+        if any(marker in detail for marker in host_error_markers):
+            return _(
+                "Screenshot failed: Screamshotter could not reach the application "
+                "host (%(target_url)s). Please check the host and network configuration."
+            ) % {"target_url": safe_target}
+
+        # Timeout inside Screamshotter / headless browser
+        lower_detail = detail.lower()
+        if (
+            "timeouterror" in lower_detail
+            or "navigation timeout" in lower_detail
+            or "timed out" in lower_detail
+            or ("waiting for selector" in lower_detail and "timeout" in lower_detail)
+        ):
+            return _(
+                "Screenshot failed: Screamshotter timed out while loading the page "
+                "or waiting for the map to render."
+            )
+
+        # Redirected to login page (bad auth_token or missing __internal__ permissions)
+        auth_markers = (
+            "Access to the requested resource is restricted",
+            'id="id_username"',
+            'name="username"',
+            'id="id_password"',
+            'name="password"',
+        )
+        if any(marker in detail for marker in auth_markers):
+            return _(
+                "Screenshot failed: Screamshotter was redirected to the login page "
+                "(authentication failed or missing permissions for internal user "
+                "'%(internal_user)s' — try running 'update_permissions_mapentity')."
+            ) % {"internal_user": app_settings["INTERNAL_USER"]}
+
+        # CSS selector not found on the captured page
+        selector_match = re.search(r"Selector\s+([^\s]+)\s+not found", detail)
+        if selector_match or "not found" in lower_detail and selector:
+            missing_selector = selector_match.group(1) if selector_match else selector
+            return _(
+                "Screenshot failed: CSS selector '%(selector)s' was not found "
+                "on the captured page (%(target_url)s)."
+            ) % {"selector": missing_selector, "target_url": safe_target}
+
+        first_line = detail.strip().splitlines()[0][:200] if detail.strip() else ""
+        if status_code == 400:
+            return _(
+                "Screenshot failed: invalid parameters sent to Screamshotter "
+                "(HTTP 400): %(detail)s"
+            ) % {"detail": first_line or str(exc)}
+
+        return _(
+            "Screenshot failed: Screamshotter returned HTTP %(status)s%(detail)s."
+        ) % {
+            "status": status_code,
+            "detail": f" ({first_line})" if first_line else "",
+        }
+
+    if isinstance(exc, AssertionError) and "empty content" in str(exc):
+        return _("Screenshot failed: Screamshotter returned an empty response.")
+
+    return _("Screenshot failed: %(error)s") % {"error": str(exc)}
+
+
+def get_source(url, headers, timeout=None):
     msg = f"Request to: {url}"
     logger.info(msg)
-    source = requests.get(url, headers=headers)
-    status_error = f"Request on {url} failed (status={source.status_code})"
-    assert source.status_code == 200, status_error
+    request_kwargs = {"headers": headers}
+    if timeout is not None:
+        request_kwargs["timeout"] = timeout
+    source = requests.get(url, **request_kwargs)
+    if source.status_code != 200:
+        status_error = f"Request on {url} failed (status={source.status_code})"
+        raise requests.HTTPError(status_error, response=source)
 
     content_error = f"Request on {url} returned empty content"
     assert len(source.content) > 0, content_error
@@ -93,21 +220,22 @@ def get_source(url, headers):
     return source.content
 
 
-def download_content(url, silent=False, headers=None):
+def download_content(url, silent=False, headers=None, timeout=None):
     """Download URL and return content."""
     source = None
     try:
         try:
-            source = get_source(url, headers)
+            source = get_source(url, headers, timeout=timeout)
         except requests.exceptions.ConnectionError:
             time.sleep(1)
-            source = get_source(url, headers)
+            source = get_source(url, headers, timeout=timeout)
     except (AssertionError, requests.exceptions.RequestException) as e:
         logger.exception(e)
         msg = f"Headers sent: {headers}"
         logger.info(msg)
-        if hasattr(source, "text"):
-            msg = f"Response: {source.text[:150]}"
+        response = getattr(e, "response", None)
+        if response is not None and hasattr(response, "text"):
+            msg = f"Response: {response.text[:300]}"
             logger.info(msg)
 
         if not silent:
@@ -155,8 +283,15 @@ def capture_url(url, width=None, height=None, selector=None, waitfor=None):
 
 def capture_image(url, **kwargs):
     """Capture url to stream."""
-    url = capture_url(url, **kwargs)
-    return download_content(url)
+    req_url = capture_url(url, **kwargs)
+    timeout = app_settings.get("CAPTURE_TIMEOUT")
+    try:
+        return download_content(req_url, timeout=timeout)
+    except (AssertionError, requests.exceptions.RequestException) as exc:
+        message = _diagnose_capture_error(
+            exc, target_url=url, selector=kwargs.get("selector")
+        )
+        raise CaptureError(message) from exc
 
 
 def capture_map_image(

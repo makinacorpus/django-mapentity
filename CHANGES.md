@@ -9,7 +9,7 @@ CHANGELOG
 - Improve content scrolling on detail pages
 - Form view coherence according to list and detail views
 - Revert "Add" button in sidebar
-
+- Better screenshots with indicator and errors when occurs
 
 9.3.0          (2026-12-02)
 ---------------------------

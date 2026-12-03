@@ -1086,6 +1086,24 @@ class MapScreenshotTest(TestCase):
             "ERROR:mapentity.views.base:Print context is way too big", cm.output[0]
         )
 
+    @mock.patch("mapentity.helpers.requests.get")
+    def test_map_screenshot_capture_error_returns_502_with_explicit_message(
+        self, mock_capture
+    ):
+        self.client.force_login(self.user)
+        resp = mock.MagicMock(status_code=500)
+        resp.json.return_value = {
+            "errors": "Capture failed: Error: Selector #map not found\n<div>ok</div>"
+        }
+        mock_capture.return_value = resp
+
+        data = {"printcontext": json.dumps(self.context)}
+        with self.assertLogs("mapentity.views.base", level="ERROR"):
+            response = self.client.post(reverse("mapentity:map_screenshot"), data)
+
+        self.assertEqual(response.status_code, 502)
+        self.assertIn(b"CSS selector '#map' was not found", response.content)
+
 
 class AutocompleteTest(TestCase):
     factory_class = RoadFactory

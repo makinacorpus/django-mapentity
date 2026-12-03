@@ -1,9 +1,12 @@
 from unittest import mock
 
+import requests
 from django.core.files.storage import default_storage
 from django.test import SimpleTestCase
 
 from mapentity.helpers import (
+    CaptureError,
+    capture_image,
     capture_map_image,
     capture_url,
     convertit_mimetype,
@@ -135,3 +138,84 @@ class DownloadStreamTest(SimpleTestCase):
         get_mocked.assert_called_with(
             "http://google.com", headers={"Accept-language": "fr"}
         )
+
+
+class CaptureImageDiagnosticsTest(SimpleTestCase):
+    @mock.patch("mapentity.helpers.time.sleep")
+    @mock.patch("mapentity.helpers.requests.get")
+    def test_connection_error(self, mock_get, _mock_sleep):
+        mock_get.side_effect = requests.exceptions.ConnectionError("Connection refused")
+        with self.assertRaises(CaptureError) as cm:
+            capture_image("http://mapentity.local:8000/dummymodel/list/?auth_token=secret")
+        self.assertIn("unable to reach Screamshotter server", str(cm.exception))
+        self.assertNotIn("secret", str(cm.exception))
+
+    @mock.patch("mapentity.helpers.requests.get")
+    def test_timeout_error(self, mock_get):
+        mock_get.side_effect = requests.exceptions.Timeout("Read timed out")
+        with self.assertRaises(CaptureError) as cm:
+            capture_image("http://mapentity.local:8000/dummymodel/list/")
+        self.assertIn("Screamshotter timed out", str(cm.exception))
+
+    @mock.patch("mapentity.helpers.requests.get")
+    def test_target_host_unreachable_from_screamshotter(self, mock_get):
+        resp = mock.MagicMock(status_code=500)
+        resp.json.return_value = {
+            "errors": "Capture failed: Error: net::ERR_NAME_NOT_RESOLVED at http://badhost/"
+        }
+        mock_get.return_value = resp
+        with self.assertRaises(CaptureError) as cm:
+            capture_image("http://badhost/dummymodel/list/?auth_token=secret")
+        self.assertIn("could not reach the application host", str(cm.exception))
+        self.assertIn("http://badhost/dummymodel/list/", str(cm.exception))
+        self.assertNotIn("secret", str(cm.exception))
+
+    @mock.patch("mapentity.helpers.requests.get")
+    def test_auth_redirect_login_page(self, mock_get):
+        resp = mock.MagicMock(status_code=500)
+        resp.json.return_value = {
+            "errors": (
+                "Capture failed: Error: Selector #mainmap not found\n"
+                '<div class="alert">Access to the requested resource is restricted.</div>'
+                '<input name="username" id="id_username">'
+            )
+        }
+        mock_get.return_value = resp
+        with self.assertRaises(CaptureError) as cm:
+            capture_image(
+                "http://mapentity.local:8000/dummymodel/list/", selector="#mainmap"
+            )
+        self.assertIn("redirected to the login page", str(cm.exception))
+        self.assertIn("update_permissions_mapentity", str(cm.exception))
+
+    @mock.patch("mapentity.helpers.requests.get")
+    def test_selector_not_found(self, mock_get):
+        resp = mock.MagicMock(status_code=500)
+        resp.json.return_value = {
+            "errors": "Capture failed: Error: Selector #detailmap not found\n<div>Page ok</div>"
+        }
+        mock_get.return_value = resp
+        with self.assertRaises(CaptureError) as cm:
+            capture_image(
+                "http://mapentity.local:8000/dummymodel/1/", selector="#detailmap"
+            )
+        self.assertIn("CSS selector '#detailmap' was not found", str(cm.exception))
+
+    @mock.patch("mapentity.helpers.requests.get")
+    def test_puppeteer_timeout(self, mock_get):
+        resp = mock.MagicMock(status_code=500)
+        resp.json.return_value = {
+            "errors": "Capture failed: TimeoutError: Navigation timeout of 30000 ms exceeded"
+        }
+        mock_get.return_value = resp
+        with self.assertRaises(CaptureError) as cm:
+            capture_image("http://mapentity.local:8000/dummymodel/list/")
+        self.assertIn("timed out while loading the page", str(cm.exception))
+
+    @mock.patch("mapentity.helpers.requests.get")
+    def test_empty_response(self, mock_get):
+        resp = mock.MagicMock(status_code=200, content=b"")
+        mock_get.return_value = resp
+        with self.assertRaises(CaptureError) as cm:
+            capture_image("http://mapentity.local:8000/dummymodel/list/")
+        self.assertIn("returned an empty response", str(cm.exception))

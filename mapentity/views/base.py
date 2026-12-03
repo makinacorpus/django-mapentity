@@ -24,7 +24,7 @@ from paperclip.settings import get_attachment_model, get_attachment_permission
 from mapentity import models as mapentity_models
 
 from ..decorators import view_permission_required
-from ..helpers import capture_image
+from ..helpers import CaptureError, capture_image
 from ..registry import registry
 from ..settings import app_settings
 from ..tokens import TokenManager
@@ -242,6 +242,9 @@ def map_screenshot(request):
         )
         return response
 
+    except CaptureError as exc:
+        logger.error("%s", exc)
+        return HttpResponse(str(exc), status=502, content_type="text/plain; charset=utf-8")
     except Exception as exc:
         logger.exception(exc)
         return HttpResponseBadRequest(exc)
