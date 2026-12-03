@@ -18,7 +18,7 @@ jobs:
     name: Documentation
     runs-on: ubuntu-latest
     container:
-      image: python:3.10
+      image: python:3.11
       env:
         LANG: C.UTF-8
     steps:
