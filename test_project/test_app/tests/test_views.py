@@ -11,7 +11,6 @@ from django.core.management import call_command
 from django.test import RequestFactory, TestCase
 from django.test.utils import override_settings
 from django.urls import reverse
-from django.utils.encoding import force_str
 from django.utils.translation import get_language
 from freezegun import freeze_time
 
@@ -937,12 +936,11 @@ class LogViewMapentityTest(MapEntityTest):
     def test_api_datatables_list_for_model(self):
         obj = self.modelfactory()
 
-        LogEntry.objects.log_action(
+        LogEntry.objects.log_actions(
             user_id=self.user.pk,
-            content_type_id=obj.get_content_type_id(),
-            object_id=obj.pk,
-            object_repr=force_str(obj),
+            queryset=[obj],
             action_flag=1,
+            single_object=True,
         )
         super().test_api_datatables_list_for_model()
 
@@ -950,24 +948,22 @@ class LogViewMapentityTest(MapEntityTest):
     def test_api_no_format_list_for_model(self):
         obj = self.modelfactory()
 
-        LogEntry.objects.log_action(
+        LogEntry.objects.log_actions(
             user_id=self.user.pk,
-            content_type_id=obj.get_content_type_id(),
-            object_id=obj.pk,
-            object_repr=force_str(obj),
+            queryset=[obj],
             action_flag=1,
+            single_object=True,
         )
         super().test_api_no_format_list_for_model()
 
     def test_crud_status(self):
         instance = self.modelfactory()
 
-        obj = LogEntry.objects.log_action(
+        obj = LogEntry.objects.log_actions(
             user_id=self.user.pk,
-            content_type_id=instance.get_content_type_id(),
-            object_id=instance.pk,
-            object_repr=force_str(instance),
+            queryset=[instance],
             action_flag=1,
+            single_object=True,
         )
 
         response = self.client.get(obj.get_list_url())

@@ -21,7 +21,6 @@ from django.http import HttpResponse, HttpResponseBadRequest, HttpResponseRedire
 from django.template.defaultfilters import slugify
 from django.template.exceptions import TemplateDoesNotExist
 from django.utils.decorators import method_decorator
-from django.utils.encoding import force_str
 from django.utils.html import escape
 from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
@@ -67,12 +66,11 @@ def log_action(request, object, action_flag):
         return
     if not request.user.is_authenticated:
         return
-    LogEntry.objects.log_action(
+    LogEntry.objects.log_actions(
         user_id=request.user.pk,
-        content_type_id=object.get_content_type_id(),
-        object_id=object.pk,
-        object_repr=force_str(object),
+        queryset=[object],
         action_flag=action_flag,
+        single_object=True,
     )
 
 

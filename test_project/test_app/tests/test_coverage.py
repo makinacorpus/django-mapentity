@@ -425,12 +425,11 @@ class LogEntryPropertiesTest(TestCase):
         cls.obj = DummyModel.objects.create(name="LogObj", geom=Point(0, 0, srid=2154))
         from mapentity.models import ADDITION
 
-        cls.log_entry = LogEntry.objects.log_action(
+        cls.log_entry = LogEntry.objects.log_actions(
             user_id=cls.user.pk,
-            content_type_id=cls.obj.get_content_type_id(),
-            object_id=cls.obj.pk,
-            object_repr=str(cls.obj),
+            queryset=[cls.obj],
             action_flag=ADDITION,
+            single_object=True,
         )
 
     def test_action_flag_display(self):
