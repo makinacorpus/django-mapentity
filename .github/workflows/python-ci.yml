@@ -73,7 +73,7 @@ jobs:
     - uses: actions/checkout@v7
 
     - name: Cache pip packages
-      uses: actions/cache@v4
+      uses: actions/cache@v6
       with:
         path: /root/.cache/pip
         key: pip-${{ matrix.python-version }}-${{ matrix.django-version }}-${{ hashFiles('pyproject.toml') }}
@@ -164,7 +164,7 @@ jobs:
           cache-dependency-path: 'package-lock.json'
 
       - name: Cache Cypress binary
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.cache/Cypress
           key: cypress-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
