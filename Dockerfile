@@ -6,7 +6,7 @@ COPY package.json package-lock.json ./
 RUN CYPRESS_INSTALL_BINARY=0 npm ci
 COPY mapentity/static/mapentity ./src/mapentity/static/mapentity
 
-FROM python:3.10-bookworm AS base
+FROM python:3.11-bookworm AS base
 
 RUN apt-get update -qq && apt-get install -y -qq \
     binutils libproj-dev gdal-bin libsqlite3-mod-spatialite \
@@ -23,7 +23,7 @@ COPY --chown=django:django . /code/src
 COPY --from=frontend --chown=django:django /code/src/mapentity/static/mapentity/dist /code/src/mapentity/static/mapentity/dist
 
 USER django
-RUN python3.10 -m venv /code/venv
+RUN python3.11 -m venv /code/venv
 
 WORKDIR /code/src
 
