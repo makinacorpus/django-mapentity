@@ -13,6 +13,7 @@ from django.db import models
 from django.utils.translation import gettext_lazy as _
 from django_filters.filterset import remote_queryset
 from modeltranslation.utils import build_localized_fieldname
+from paperclip import settings as paperclip_settings
 from paperclip.forms import AttachmentForm as BaseAttachmentForm
 from tinymce.widgets import TinyMCE
 
@@ -436,33 +437,41 @@ class AttachmentForm(BaseAttachmentForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
 
-        self.redirect_on_error = True
-        self.helper = FormHelper(form=self)
-        self.helper.form_tag = True
-        self.helper.form_class = "attachment form-horizontal"
-        self.helper.help_text_inline = True
-        self.helper.form_style = "default"
-        self.helper.label_class = "col-md-3"
-        self.helper.field_class = "col-md-9"
+        if (
+            paperclip_settings.get_template_pack()
+            not in paperclip_settings.SUPPORTED_TEMPLATE_PACKS
+        ):
+            self.redirect_on_error = True
+            self.helper = FormHelper(form=self)
+            self.helper.form_tag = True
+            self.helper.form_class = "attachment form-horizontal"
+            self.helper.help_text_inline = True
+            self.helper.form_style = "default"
+            self.helper.label_class = "col-md-3"
+            self.helper.field_class = "col-md-9"
 
-        if self.is_creation:
-            form_actions = [
-                Submit(
-                    "submit_attachment", _("Submit attachment"), css_class="btn-primary"
-                )
-            ]
-        else:
-            form_actions = [
-                Button("cancel", _("Cancel"), css_class=""),
-                Submit(
-                    "submit_attachment", _("Update attachment"), css_class="btn-primary"
-                ),
-            ]
+            if self.is_creation:
+                form_actions = [
+                    Submit(
+                        "submit_attachment",
+                        _("Submit attachment"),
+                        css_class="btn-primary",
+                    )
+                ]
+            else:
+                form_actions = [
+                    Button("cancel", _("Cancel"), css_class=""),
+                    Submit(
+                        "submit_attachment",
+                        _("Update attachment"),
+                        css_class="btn-primary",
+                    ),
+                ]
 
-        self.helper.form_action = self.form_url
-        self.helper.layout.fields.append(
-            FormActions(*form_actions, css_class="form-actions")
-        )
+            self.helper.form_action = self.form_url
+            self.helper.layout.fields.append(
+                FormActions(*form_actions, css_class="form-actions")
+            )
 
 
 class BaseMultiUpdateForm(forms.Form):
