@@ -949,13 +949,13 @@ body.screamshot #entitylist {
 
 /* Datatables customization for filters and pagination */
 
-.table-responsive {
+body[data-viewname="list"] .table-responsive {
     height: 350px;
     display: flex;
     flex-direction: column;
 }
 @media (min-width: 768px) {
-    .table-responsive {
+    body[data-viewname="list"] .table-responsive {
         flex-grow: 1;
     }
 }
