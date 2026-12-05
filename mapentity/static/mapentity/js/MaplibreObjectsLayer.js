@@ -140,26 +140,18 @@ class MaplibreObjectsLayer {
 
         if (nonGeomanFeatures.length > 0) {
             const feature = nonGeomanFeatures[0];
+            const featurePk = feature.id ?? feature.properties?.id;
 
             // Don't show popup for current object
             const currentPk = document.body.dataset.pk;
-            if (currentPk) {
-                const currentPkStr = String(currentPk);
-                const featureIdStr = feature.id != null ? String(feature.id) : null;
-                const featurePropIdStr = feature.properties && feature.properties.id != null
-                    ? String(feature.properties.id)
-                    : null;
-
-                if ((featureIdStr && featureIdStr === currentPkStr) ||
-                    (featurePropIdStr && featurePropIdStr === currentPkStr)) {
-                    return;
-                }
+            if (currentPk && featurePk != null && String(featurePk) === String(currentPk)) {
+                return;
             }
 
-            if (this.options.displayPopup) {
+            if (this.options.displayPopup && featurePk != null) {
                 var popup_content;
                 try {
-                    popup_content = await this.getPopupContent(this.options.modelname, feature.properties.id);
+                    popup_content = await this.getPopupContent(this.options.modelname, featurePk);
                 } catch (error) {
                     popup_content = gettext('Data unreachable');
                 }
@@ -188,22 +180,13 @@ class MaplibreObjectsLayer {
             return;
         }
 
+        const featurePk = feature.id ?? feature.properties?.id;
+
         // Don't show tooltip or hover for current object in detail view
         const currentPk = document.body.dataset.pk;
-        if (currentPk) {
-            const currentPkStr = String(currentPk);
-            const featureIdStr = feature.id != null ? String(feature.id) : null;
-            const featurePropIdStr = feature.properties && feature.properties.id != null
-                ? String(feature.properties.id)
-                : null;
-
-            if ((featureIdStr && featureIdStr === currentPkStr) ||
-                (featurePropIdStr && featurePropIdStr === currentPkStr)) {
-                return;
-            }
+        if (currentPk && featurePk != null && String(featurePk) === String(currentPk)) {
+            return;
         }
-
-        const featurePk = feature.id != null ? feature.id : (feature.properties && feature.properties.id);
 
         if (featurePk != null && this._hoveredMapPk !== featurePk) {
             if (this._hoveredMapPk != null) {
@@ -402,11 +385,10 @@ class MaplibreObjectsLayer {
         const layerIdBase = `layer-${primaryKey}`;
         const sourceLayer = this.options.modelname;
 
-        // Add the vector-tile source via TileJSON
+        // Add the vector-tile source via TileJSON (features carry native MVT IDs via django-vectortiles id_field)
         this._map.addSource(sourceId, {
             type: 'vector',
             url: window.location.origin + tilejsonUrl,
-            promoteId: { [sourceLayer]: 'id' },
         });
 
         this._mvtSourceLayer = sourceLayer;
@@ -644,6 +626,24 @@ class MaplibreObjectsLayer {
     }
 
     /**
+     * Normalizes a feature primary key to a number when numeric (matching native integer MVT feature IDs).
+     * @param primaryKey {string|number}
+     * @returns {number|string|null}
+     * @private
+     */
+    _normalizeFeatureId(primaryKey) {
+        if (primaryKey == null) {
+            return null;
+        }
+        const str = String(primaryKey).trim();
+        if (str === '') {
+            return null;
+        }
+        const numPk = Number(str);
+        return !Number.isNaN(numPk) ? numPk : primaryKey;
+    }
+
+    /**
      * Constructs the complete filter by combining the base filter and exclusions
      * @param baseFilter {Array} - Base filter
      * @returns {Array} - Complete filter
@@ -654,12 +654,23 @@ class MaplibreObjectsLayer {
             return baseFilter;
         }
 
-        // Convert all IDs to unique strings to avoid mixed-type and duplicate errors in 'match'
-        const excludedIdsStrings = [...new Set(Array.from(this.excludedIds).map(id => String(id)))];
+        const normalizedIds = [...new Set(
+            Array.from(this.excludedIds)
+                .map(id => this._normalizeFeatureId(id))
+                .filter(id => id != null)
+        )];
+        if (normalizedIds.length === 0) {
+            return baseFilter;
+        }
 
-        // Using 'match' with string conversion for robustness
-        // Structure: ['match', ['to-string', ['id']], [ids...], false, true]
-        const excludeFilter = ['match', ['to-string', ['id']], excludedIdsStrings, false, true];
+        let excludeFilter;
+        if (this._isMVT && normalizedIds.every(id => Number.isInteger(id))) {
+            excludeFilter = ['match', ['id'], normalizedIds, false, true];
+        } else {
+            // Convert all IDs to unique strings to avoid mixed-type and duplicate errors in 'match'
+            const excludedIdsStrings = [...new Set(normalizedIds.map(id => String(id)))];
+            excludeFilter = ['match', ['to-string', ['id']], excludedIdsStrings, false, true];
+        }
 
         if (!baseFilter) {
             return excludeFilter;
@@ -690,9 +701,11 @@ class MaplibreObjectsLayer {
 
                 // Exclusion clause detection
                 // 1. Old format !in
-                // 2. Old format simple match
-                // 3. New format match with to-string
+                // 2. Native ['id'] match
+                // 3. Old format simple match
+                // 4. String-coerced match with to-string
                 const isExcludeFilter = (Array.isArray(last) && last[0] === '!in' && Array.isArray(last[1]) && last[1][1] === 'id') ||
+                                        (Array.isArray(last) && last[0] === 'match' && Array.isArray(last[1]) && last[1][0] === 'id') ||
                                         (Array.isArray(last) && last[0] === 'match' && Array.isArray(last[1]) && last[1][1] === 'id') ||
                                         (Array.isArray(last) && last[0] === 'match' && Array.isArray(last[1]) && last[1][0] === 'to-string');
 
@@ -723,7 +736,7 @@ class MaplibreObjectsLayer {
                     const idFilter = this._buildIdFilter(this._currentHighlightedPk);
                     this._map.setFilter(hl.layerId, this._buildFilter(['all', hl.baseGeomFilter, idFilter]));
                 } else {
-                    this._map.setFilter(hl.layerId, this._buildFilter(['all', hl.baseGeomFilter, ['==', ['id'], '']]));
+                    this._map.setFilter(hl.layerId, this._buildFilter(['all', hl.baseGeomFilter, ['==', ['id'], -1]]));
                 }
             }
         }
@@ -1129,7 +1142,7 @@ class MaplibreObjectsLayer {
                 id: polyFillId,
                 type: 'fill',
                 source: sourceId,
-                filter: this._buildFilter(['all', polyGeomFilter, ['==', ['id'], '']]),
+                filter: this._buildFilter(['all', polyGeomFilter, ['==', ['id'], -1]]),
                 paint: {
                     'fill-color': '#FF0000',
                     'fill-opacity': hoveredFillOpacity,
@@ -1151,7 +1164,7 @@ class MaplibreObjectsLayer {
                     'line-join': 'round',
                     'line-cap': 'round'
                 },
-                filter: this._buildFilter(['all', polyGeomFilter, ['==', ['id'], '']]),
+                filter: this._buildFilter(['all', polyGeomFilter, ['==', ['id'], -1]]),
                 paint: {
                     'line-color': '#FF0000',
                     'line-width': hoveredStrokeWidth,
@@ -1178,7 +1191,7 @@ class MaplibreObjectsLayer {
                     'line-join': 'round',
                     'line-cap': 'round'
                 },
-                filter: this._buildFilter(['all', lineGeomFilter, ['==', ['id'], '']]),
+                filter: this._buildFilter(['all', lineGeomFilter, ['==', ['id'], -1]]),
                 paint: {
                     'line-color': '#FF0000',
                     'line-width': hoveredStrokeWidth,
@@ -1207,7 +1220,7 @@ class MaplibreObjectsLayer {
                 id: pointId,
                 type: 'circle',
                 source: sourceId,
-                filter: this._buildFilter(['all', pointGeomFilter, ['==', ['id'], '']]),
+                filter: this._buildFilter(['all', pointGeomFilter, ['==', ['id'], -1]]),
                 paint: {
                     'circle-color': '#FF0000',
                     'circle-opacity': hoveredPointFillOpacity,
@@ -1258,16 +1271,19 @@ class MaplibreObjectsLayer {
      * @private
      */
     _setHighlightState(primaryKey, on) {
+        const pkToUse = this._normalizeFeatureId(primaryKey);
+        const updatedSources = new Set();
         const layersBySource = Object.values(this._current_objects).flat();
         for (const layerId of layersBySource) {
             const layer = this._map.getLayer(layerId);
             if (!layer) continue;
 
             const sourceId = layer.source;
+            if (updatedSources.has(sourceId)) continue;
+            updatedSources.add(sourceId);
 
             if (this._isMVT) {
-                const numPk = Number(primaryKey);
-                const pkToUse = !isNaN(numPk) ? numPk : primaryKey;
+                if (pkToUse == null) continue;
                 try {
                     this._map.setFeatureState(
                         { source: sourceId, sourceLayer: this._mvtSourceLayer, id: pkToUse },
@@ -1307,7 +1323,7 @@ class MaplibreObjectsLayer {
                     this._map.moveLayer(hl.layerId);
                 } catch (e) {}
             } else {
-                const emptyFilter = this._buildFilter(['all', hl.baseGeomFilter, ['==', ['id'], '']]);
+                const emptyFilter = this._buildFilter(['all', hl.baseGeomFilter, ['==', ['id'], -1]]);
                 this._map.setFilter(hl.layerId, emptyFilter);
             }
         }
@@ -1337,26 +1353,24 @@ class MaplibreObjectsLayer {
     }
 
     /**
-     * Builds a filter expression matching a specific feature ID
+     * Builds a filter expression matching a specific native feature ID
      * @param primaryKey {string|number}
      * @returns {Array}
      * @private
      */
     _buildIdFilter(primaryKey) {
-        if (primaryKey == null || primaryKey === '') {
-            return ['==', ['id'], ''];
+        const normalizedId = this._normalizeFeatureId(primaryKey);
+        if (normalizedId == null) {
+            return ['==', ['id'], -1];
+        }
+        if (this._isMVT) {
+            return ['==', ['id'], normalizedId];
         }
         const idStr = String(primaryKey);
-        const idNum = Number(primaryKey);
-        const conditions = [
-            ['==', ['to-string', ['id']], idStr],
-            ['==', ['to-string', ['get', 'id']], idStr]
-        ];
-        if (!isNaN(idNum)) {
-            conditions.push(['==', ['id'], idNum]);
-            conditions.push(['==', ['get', 'id'], idNum]);
+        if (typeof normalizedId === 'number') {
+            return ['any', ['==', ['id'], normalizedId], ['==', ['to-string', ['id']], idStr]];
         }
-        return ['any', ...conditions];
+        return ['==', ['to-string', ['id']], idStr];
     }
 
     /**
@@ -1369,24 +1383,33 @@ class MaplibreObjectsLayer {
             return;
         }
 
+        const pkToUse = this._normalizeFeatureId(primaryKey);
+        if (pkToUse == null) {
+            return;
+        }
+
+        const updatedSources = new Set();
         const layersBySource = Object.values(this._current_objects).flat();
         for (const layerId of layersBySource) {
             const layer = this._map.getLayer(layerId);
             if (!layer) continue;
 
             const sourceId = layer.source;
+            if (updatedSources.has(sourceId)) continue;
+            updatedSources.add(sourceId);
+
             const source = this._map.getSource(sourceId);
 
             if (source && source.type === 'vector' && this._mvtSourceLayer) {
-                const featureState = { source: sourceId, sourceLayer: this._mvtSourceLayer, id: primaryKey };
+                const featureState = { source: sourceId, sourceLayer: this._mvtSourceLayer, id: pkToUse };
                 this._map.setFeatureState(featureState, { selected: on });
             } else if (source && source.type === 'geojson') {
                 if (!source._data) continue;
 
                 const features = source._data.features || (source._data.geojson && source._data.geojson.features) || [];
                 for (const feature of features) {
-                    if (!feature.id) continue;
-                    const isMatch = feature.id === primaryKey;
+                    if (feature.id == null) continue;
+                    const isMatch = String(feature.id) === String(primaryKey);
                     if (isMatch) {
                         this._map.setFeatureState(
                             { source: sourceId, id: feature.id },
@@ -1410,14 +1433,15 @@ class MaplibreObjectsLayer {
             }
         }
 
-        // MVT Mode: use filters on layers
+        // MVT Mode: use native feature ID filters on layers
         if (this._isMVT) {
             const layersBySource = Object.values(this._current_objects).flat();
-            // Convert PKs to numbers to match the MVT property type
-            const numericPks = primaryKeys.map(pk => Number(pk));
-            const pkFilter = numericPks.length > 0
-                ? ['in', ['get', 'id'], ['literal', numericPks]]
-                : ['==', ['get', 'id'], -1];
+            const normalizedPks = primaryKeys
+                .map(pk => this._normalizeFeatureId(pk))
+                .filter(pk => pk != null);
+            const pkFilter = normalizedPks.length > 0
+                ? ['in', ['id'], ['literal', normalizedPks]]
+                : ['==', ['id'], -1];
 
             for (const layerId of layersBySource) {
                 if (!this._map.getLayer(layerId)) continue;
@@ -1470,8 +1494,8 @@ class MaplibreObjectsLayer {
 
         // Save features
         fullFeatureCollection.features.forEach(feature => {
-            const featureId = feature.properties?.id;
-            if (featureId && !this._track_objects[featureId]) {
+            const featureId = feature.id ?? feature.properties?.id;
+            if (featureId != null && !this._track_objects[featureId]) {
                 this._track_objects[featureId] = { ...feature };
             }
         });
@@ -1494,17 +1518,20 @@ class MaplibreObjectsLayer {
      */
     jumpTo(pk) {
         let feature = null;
+        const pkToUse = this._normalizeFeatureId(pk);
         const layersBySource = Object.values(this._current_objects).flat();
 
         if (this._isMVT) {
-            // In MVT mode, use querySourceFeatures to find the feature
+            // In MVT mode, use querySourceFeatures to find the feature by native MVT ID
+            const queriedSources = new Set();
             for (const layerId of layersBySource) {
                 const layer = this._map.getLayer(layerId);
-                if (!layer) continue;
+                if (!layer || queriedSources.has(layer.source)) continue;
+                queriedSources.add(layer.source);
 
                 const features = this._map.querySourceFeatures(layer.source, {
                     sourceLayer: this._mvtSourceLayer,
-                    filter: ['==', ['get', 'id'], pk]
+                    filter: ['==', ['id'], pkToUse]
                 });
                 if (features.length > 0) {
                     feature = features[0];
@@ -1518,7 +1545,9 @@ class MaplibreObjectsLayer {
 
                 const source = this._map.getSource(layer.source);
                 if (source && source._data && source._data.geojson.features) {
-                    const foundFeature = source._data.geojson.features.find(f => f.properties?.id === pk);
+                    const foundFeature = source._data.geojson.features.find(
+                        f => String(f.id ?? f.properties?.id) === String(pk)
+                    );
                     if (foundFeature) {
                         feature = foundFeature;
                         break;

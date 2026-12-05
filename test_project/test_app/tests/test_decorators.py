@@ -159,3 +159,40 @@ class MVTEtagAndCacheTestCase(SimpleTestCase):
         model_cls.latest_updated_with_count.assert_called_once_with(
             z="10", x="512", y="512"
         )
+
+    def test_mvt_etag_accepts_zero_coordinates(self):
+        raw_request = self.factory.get("/api/dummymodel/drf/dummymodels/mvt/0/0/0")
+        model_cls = mock.MagicMock()
+        model_cls._meta.model_name = "dummymodel"
+        model_cls.latest_updated_with_count.return_value = (None, 0)
+
+        view = self._build_mock_view(model_cls, raw_request)
+        raw_request.parser_context = {"view": view}
+
+        etag = mvt_etag(raw_request, z=0, x=0, y=0)
+        self.assertIsNotNone(etag)
+        model_cls.latest_updated_with_count.assert_called_once_with(z=0, x=0, y=0)
+
+    def test_mvt_etag_returns_none_for_invalid_coordinates(self):
+        raw_request = self.factory.get("/api/dummymodel/drf/dummymodels/mvt/2/99/0")
+        model_cls = mock.MagicMock()
+        view = self._build_mock_view(model_cls, raw_request)
+        raw_request.parser_context = {"view": view}
+
+        etag = mvt_etag(raw_request, z="2", x="99", y="0")
+        self.assertIsNone(etag)
+        model_cls.latest_updated_with_count.assert_not_called()
+
+    def test_view_cache_skips_caching_for_400_response(self):
+        raw_request = self.factory.get("/api/dummymodel/drf/dummymodels/mvt/2/99/0")
+        model_cls = mock.MagicMock()
+        model_cls._meta.model_name = "dummymodel"
+        view = self._build_mock_view(model_cls, raw_request)
+
+        @view_cache_response_content()
+        def mvt_action(self, request, *args, **kwargs):
+            return Response(b"", status=400)
+
+        response = mvt_action(view, view.request, z="2", x="99", y="0")
+        self.assertEqual(response.status_code, 400)
+        model_cls.latest_updated_with_count.assert_not_called()

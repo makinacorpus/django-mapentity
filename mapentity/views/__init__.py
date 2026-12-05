@@ -1,3 +1,4 @@
+from ..layers import MapEntityVectorLayer
 from .api import MapEntityViewSet
 from .base import (
     JSSettings,
@@ -68,6 +69,7 @@ __all__ = [
     "MapEntityDelete",
     "MapEntityMultiDelete",
     "MapEntityMultiUpdate",
+    "MapEntityVectorLayer",
     "MapEntityViewSet",
     "HttpJSONResponse",
     "JSONResponseMixin",
