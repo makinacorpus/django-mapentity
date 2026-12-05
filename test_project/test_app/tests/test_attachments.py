@@ -1,14 +1,17 @@
 from unittest import mock
 
+from crispy_forms.bootstrap import FormActions
+from crispy_forms.layout import Button, Submit
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
 from django.contrib.contenttypes.models import ContentType
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
-from django.test import RequestFactory, TestCase
+from django.test import RequestFactory, TestCase, override_settings
 from django.urls import reverse
 from paperclip.settings import get_attachment_model, get_filetype_model
 
+from mapentity.forms import AttachmentForm
 from mapentity.tests.factories import UserFactory
 from mapentity.views.generic import MapEntityDetail
 
@@ -150,3 +153,69 @@ class UploadAttachmentTestCase(TestCase):
         self.client.post(add_url_for_obj(self.object), data=data)
         att = get_attachment_model().objects.attachments_for_object(self.object).get()
         self.assertTrue("face" in att.attachment_file.name)
+
+
+class AttachmentFormTestCase(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = UserFactory()
+        cls.object = DummyModel.objects.create()
+        cls.filetype = get_filetype_model().objects.create()
+
+    def create_request(self):
+        request = RequestFactory().get("/dummy")
+        request.user = self.user
+        return request
+
+    def create_attachment(self):
+        uploaded = SimpleUploadedFile("file.jpg", b"*" * 128, content_type="image/jpeg")
+        return get_attachment_model().objects.create(
+            content_type=ContentType.objects.get_for_model(self.object),
+            object_id=self.object.pk,
+            filetype=self.filetype,
+            creator=self.user,
+            title="Attachment title",
+            legend="Attachment legend",
+            attachment_file=uploaded,
+        )
+
+    @override_settings(PAPERCLIP_TEMPLATE_PACK="bootstrap4")
+    def test_supported_template_pack_does_not_set_legacy_helper(self):
+        form = AttachmentForm(self.create_request(), object=self.object)
+        self.assertFalse(form.redirect_on_error)
+        self.assertFalse(
+            any(isinstance(f, FormActions) for f in form.helper.layout.fields)
+        )
+
+    @override_settings(PAPERCLIP_TEMPLATE_PACK=None)
+    def test_unsupported_template_pack_creation_sets_helper(self):
+        form = AttachmentForm(self.create_request(), object=self.object)
+        self.assertTrue(form.redirect_on_error)
+        self.assertTrue(form.helper.form_tag)
+        self.assertEqual(form.helper.form_class, "attachment form-horizontal")
+        self.assertTrue(form.helper.help_text_inline)
+        self.assertEqual(form.helper.form_style, "default")
+        self.assertEqual(form.helper.label_class, "col-md-3")
+        self.assertEqual(form.helper.field_class, "col-md-9")
+        self.assertEqual(form.helper.form_action, form.form_url)
+        form_actions = form.helper.layout.fields[-1]
+        self.assertIsInstance(form_actions, FormActions)
+        self.assertEqual(len(form_actions.fields), 1)
+        self.assertIsInstance(form_actions.fields[0], Submit)
+        self.assertEqual(form_actions.fields[0].name, "submit_attachment")
+
+    @override_settings(PAPERCLIP_TEMPLATE_PACK=None)
+    def test_unsupported_template_pack_update_sets_helper(self):
+        attachment = self.create_attachment()
+        form = AttachmentForm(
+            self.create_request(), object=self.object, instance=attachment
+        )
+        self.assertTrue(form.redirect_on_error)
+        self.assertEqual(form.helper.form_action, form.form_url)
+        form_actions = form.helper.layout.fields[-1]
+        self.assertIsInstance(form_actions, FormActions)
+        self.assertEqual(len(form_actions.fields), 2)
+        self.assertIsInstance(form_actions.fields[0], Button)
+        self.assertEqual(form_actions.fields[0].name, "cancel")
+        self.assertIsInstance(form_actions.fields[1], Submit)
+        self.assertEqual(form_actions.fields[1].name, "submit_attachment")
