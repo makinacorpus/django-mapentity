@@ -43,7 +43,7 @@ dependencies = [
     "djangorestframework-gis",
     "djangorestframework-datatables",
     "easy-thumbnails",
-    "django-vectortiles",
+    "django-vectortiles>=2.0.0",
     "fiona",
     "mercantile",
     "gpxpy",

@@ -11,6 +11,7 @@ from django.views.decorators.cache import cache_control
 from django.views.decorators.http import last_modified as cache_last_modified
 from django.views.generic.detail import BaseDetailView
 from django.views.generic.edit import BaseUpdateView
+from vectortiles.mixins import BaseVectorTileView
 from vectortiles.rest_framework.renderers import MVTRenderer
 
 from . import models as mapentity_models
@@ -105,6 +106,16 @@ def view_cache_response_content():
             # Check if this is an MVT endpoint (has z, x, y parameters)
             is_mvt = all(k in kwargs for k in ["z", "x", "y"])
 
+            if is_mvt:
+                try:
+                    zi = int(kwargs["z"])
+                    xi = int(kwargs["x"])
+                    yi = int(kwargs["y"])
+                except (TypeError, ValueError):
+                    return view_func(self, *args, **kwargs)
+                if not BaseVectorTileView.validate_tile_coordinates(zi, xi, yi):
+                    return view_func(self, *args, **kwargs)
+
             # Do not cache if filters presents of datatables format
             params = self.request.GET.keys()
             with_filters = all([not p.startswith("_") for p in params])
@@ -136,34 +147,31 @@ def view_cache_response_content():
                         z=z, x=x, y=y
                     )
 
-                if latest_saved:
-                    # Add MVT-specific cache key with tile coordinates
-                    if is_mvt:
-                        geojson_lookup += "{}_{}_{}_{}_{}_{}_{}_mvt_tile".format(
-                            language,
-                            view_model._meta.model_name,
-                            latest_saved.strftime("%y%m%d%H%M%S%f"),
-                            count,
-                            z,
-                            x,
-                            y,
-                        )
-                    else:
-                        geojson_lookup += "{}_{}_{}_{}_json_layer".format(
-                            language,
-                            view_model._meta.model_name,
-                            latest_saved.strftime("%y%m%d%H%M%S%f"),
-                            count,
-                        )
+                if is_mvt:
+                    # Add MVT-specific cache key with tile coordinates (also caches empty 204 tiles)
+                    latest_stamp = (
+                        latest_saved.strftime("%y%m%d%H%M%S%f") if latest_saved else "0"
+                    )
+                    geojson_lookup += (
+                        f"{language}_{view_model._meta.model_name}_{latest_stamp}"
+                        f"_{count}_{z}_{x}_{y}_mvt_tile"
+                    )
+                elif latest_saved:
+                    geojson_lookup += "{}_{}_{}_{}_json_layer".format(
+                        language,
+                        view_model._meta.model_name,
+                        latest_saved.strftime("%y%m%d%H%M%S%f"),
+                        count,
+                    )
 
             geojson_cache = caches[app_settings["GEOJSON_LAYERS_CACHE_BACKEND"]]
             if geojson_lookup:
                 content = geojson_cache.get(geojson_lookup)
-                if content:
+                if content is not None:
                     return content
 
             response = view_func(self, *args, **kwargs)
-            if geojson_lookup:
+            if geojson_lookup and response.status_code in (200, 204):
                 if not is_mvt:
                     # Set renderer for GeoJSON
                     response.accepted_renderer = GeoJSONRenderer()
@@ -176,10 +184,9 @@ def view_cache_response_content():
                 else:
                     # Set renderer for MVT
                     if MVTRenderer:
-                        response.accepted_renderer = MVTRenderer()
-                        response.accepted_media_type = (
-                            "application/vnd.mapbox-vector-tile"
-                        )
+                        renderer = MVTRenderer()
+                        response.accepted_renderer = renderer
+                        response.accepted_media_type = renderer.media_type
                         response.renderer_context = {}
                         # Render the response before caching (required for pickling)
                         if not response.is_rendered:
@@ -235,7 +242,15 @@ def mvt_etag(request, *args, **kwargs):
     x = kwargs.get("x")
     y = kwargs.get("y")
 
-    if not all([z, x, y]):
+    if z is None or x is None or y is None:
+        return None
+
+    try:
+        zi, xi, yi = int(z), int(x), int(y)
+    except (TypeError, ValueError):
+        return None
+
+    if not BaseVectorTileView.validate_tile_coordinates(zi, xi, yi):
         return None
 
     try:

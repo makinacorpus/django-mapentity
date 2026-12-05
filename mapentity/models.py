@@ -11,7 +11,7 @@ from django.contrib.contenttypes.models import ContentType
 from django.contrib.gis.geos import Polygon
 from django.core.exceptions import FieldError, ObjectDoesNotExist
 from django.core.files.storage import default_storage
-from django.db import models, transaction
+from django.db import connection, models, transaction
 from django.db.models import Count, Max
 from django.db.utils import OperationalError
 from django.urls import NoReverseMatch, reverse
@@ -20,6 +20,7 @@ from django.utils.translation import gettext_lazy as _
 from paperclip.settings import get_attachment_model
 from PIL import Image, ImageDraw, ImageFont
 from rest_framework import permissions as rest_permissions
+from vectortiles.backends.postgis.functions import TileEnvelope
 
 from mapentity.templatetags.mapentity_tags import humanize_timesince
 
@@ -218,18 +219,39 @@ class BaseMapEntityMixin(DuplicateMixin, models.Model):
             qs = cls.objects.all()
             z, x, y = kwargs.get("z"), kwargs.get("x"), kwargs.get("y")
             if z is not None and x is not None and y is not None:
-                extent = Polygon.from_bbox(mercantile.xy_bounds(int(x), int(y), int(z)))
-                extent.srid = 3857
-
-                # Get the SRID of the geometry field to transform extent to the correct SRID
-                geom_field = app_settings["GEOM_FIELD_NAME"]
-                geom_field_obj = cls._meta.get_field(geom_field)
-                target_srid = getattr(geom_field_obj, "srid", 4326) or 4326
-                extent.transform(target_srid)
-                qs = qs.filter(**{f"{geom_field}__intersects": extent})
+                zi, xi, yi = int(z), int(x), int(y)
+                geom_field = getattr(
+                    cls, "main_geom_field", app_settings["GEOM_FIELD_NAME"]
+                )
+                margin = 256 / 4096
+                if connection.vendor == "postgresql":
+                    qs = qs.filter(
+                        **{
+                            f"{geom_field}__bboverlaps": TileEnvelope(
+                                zi, xi, yi, margin=margin
+                            )
+                        }
+                    )
+                else:
+                    west, south, east, north = mercantile.xy_bounds(xi, yi, zi)
+                    buffer_size = (east - west) * margin
+                    webmercator_max = 20037508.342789244
+                    extent = Polygon.from_bbox(
+                        (
+                            max(-webmercator_max, west - buffer_size),
+                            max(-webmercator_max, south - buffer_size),
+                            min(webmercator_max, east + buffer_size),
+                            min(webmercator_max, north + buffer_size),
+                        )
+                    )
+                    extent.srid = 3857
+                    geom_field_obj = cls._meta.get_field(geom_field)
+                    target_srid = getattr(geom_field_obj, "srid", 4326) or 4326
+                    if target_srid != 3857:
+                        extent.transform(target_srid)
+                    qs = qs.filter(**{f"{geom_field}__intersects": extent})
 
             # Aggregate Max date and Count in one query
-
             date_field = app_settings["DATE_UPDATE_FIELD_NAME"]
             agg = qs.aggregate(latest=Max(date_field), count=Count("pk"))
             return agg["latest"], agg["count"]

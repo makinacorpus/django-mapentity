@@ -148,7 +148,8 @@ function enableExternalLayerSnapping(map, geoman, densifiedCoordsSetter, options
             if (feature.geometry) {
                 const coords = extractAndDensifyCoords(map, feature.geometry, densifyGapPx);
                 coords.forEach(c => allCoords.push(c));
-                coordsByLayer[feature.layer.id][feature.properties.id] = coords;
+                const featureId = feature.id ?? feature.properties?.id;
+                coordsByLayer[feature.layer.id][featureId] = coords;
             }
         });
         densifiedCoordsSetter(coordsByLayer);
