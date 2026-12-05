@@ -48,7 +48,7 @@ dependencies = [
     "mercantile",
     "gpxpy",
     "lxml",
-    "paperclip",
+    "paperclip>=2.8.0",
     "requests",
     "weasyprint",
 ]

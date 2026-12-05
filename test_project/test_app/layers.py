@@ -11,7 +11,7 @@ class DummyLayer(VectorLayer):
     geom_field = "geom"  # geom field to consider in qs
     tile_fields = ("id", "color")
 
-    def get_queryset(self):
+    def get_queryset(self, *args, **kwargs):
         colors = ["red", "blue", "green", "yellow", "purple", "orange", "pink", "cyan"]
         qs = DummyModel.objects.all()
         ids = list(qs.values_list("pk", flat=True))
