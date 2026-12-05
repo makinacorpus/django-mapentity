@@ -60,6 +60,36 @@ class MapEntityVectorLayerTestCase(TestCase):
             always.get_tile_resolution(15) * 3,
         )
 
+    def test_is_point_geom_field_without_model_or_queryset(self):
+        layer = MapEntityVectorLayer(id="empty")
+        self.assertFalse(layer._is_point_geom_field())
+        self.assertAlmostEqual(
+            layer.get_simplify_tolerance(5),
+            layer.get_tile_resolution(5) * 2,
+        )
+
+    def test_is_point_geom_field_resolves_model_from_queryset(self):
+        point_layer = MapEntityVectorLayer(queryset=DummyModel.objects.all(), id="pts")
+        self.assertTrue(point_layer._is_point_geom_field())
+        self.assertIsNone(point_layer.get_simplify_tolerance(5))
+
+        line_layer = MapEntityVectorLayer(queryset=Road.objects.all(), id="roads")
+        self.assertFalse(line_layer._is_point_geom_field())
+        self.assertAlmostEqual(
+            line_layer.get_simplify_tolerance(5),
+            line_layer.get_tile_resolution(5) * 2,
+        )
+
+    def test_is_point_geom_field_handles_non_model_geom_field(self):
+        layer = MapEntityVectorLayer(
+            model=Road, id="road_annotated", geom_field="annotated_geom"
+        )
+        self.assertFalse(layer._is_point_geom_field())
+        self.assertAlmostEqual(
+            layer.get_simplify_tolerance(5),
+            layer.get_tile_resolution(5) * 2,
+        )
+
 
 class MapEntityViewSetVectorTilesConfigTestCase(TestCase):
     def setUp(self):
@@ -115,6 +145,42 @@ class MapEntityViewSetVectorTilesConfigTestCase(TestCase):
         self.assertEqual(len(layers), 1)
         self.assertIsInstance(layers[0], CustomLayer)
         self.assertEqual(layers[0].get_id(), "custom_road")
+
+    def test_get_layer_classes_and_layers_when_model_is_none(self):
+        class ModelLessViewSet(MapEntityViewSet):
+            model = None
+
+        viewset = ModelLessViewSet()
+        self.assertEqual(viewset.get_layer_classes(), [])
+        self.assertEqual(viewset.get_layers(), [])
+
+    def test_explicit_layers_attribute_is_respected(self):
+        explicit_layer = MapEntityVectorLayer(model=Road, id="explicit_road")
+
+        class ExplicitLayersViewSet(MapEntityViewSet):
+            model = Road
+            layers = [explicit_layer]
+
+        self.assertEqual(ExplicitLayersViewSet().get_layers(), [explicit_layer])
+
+    def test_get_name_resolution(self):
+        class NamedViewSet(MapEntityViewSet):
+            model = Road
+            name = "Custom Roads"
+
+        class ModelNamedViewSet(MapEntityViewSet):
+            model = Road
+            name = None
+
+        class UnnamedViewSet(MapEntityViewSet):
+            model = None
+            name = None
+
+        self.assertEqual(NamedViewSet().get_name(), "Custom Roads")
+        self.assertEqual(
+            ModelNamedViewSet().get_name(), str(Road._meta.verbose_name_plural)
+        )
+        self.assertIsNone(UnnamedViewSet().get_name())
 
     def test_mvt_emits_native_feature_id_and_excludes_id_from_properties(self):
         road = Road.objects.create(
@@ -201,3 +267,23 @@ class LatestUpdatedPostGISBranchTestCase(TestCase):
         filter_kwargs = mock_qs.filter.call_args.kwargs
         self.assertIn("geom__bboverlaps", filter_kwargs)
         self.assertIsInstance(filter_kwargs["geom__bboverlaps"], TileEnvelope)
+
+    def test_latest_updated_with_count_skips_transform_when_srid_is_3857(self):
+        mock_qs = mock.MagicMock()
+        mock_qs.filter.return_value = mock_qs
+        mock_qs.aggregate.return_value = {"latest": None, "count": 0}
+        mock_field = mock.MagicMock(srid=3857)
+
+        with (
+            mock.patch("mapentity.models.connection") as mocked_conn,
+            mock.patch.object(DummyModel.objects, "all", return_value=mock_qs),
+            mock.patch.object(DummyModel._meta, "get_field", return_value=mock_field),
+        ):
+            mocked_conn.vendor = "sqlite"
+            latest, count = DummyModel.latest_updated_with_count(z=10, x=512, y=512)
+
+        self.assertIsNone(latest)
+        self.assertEqual(count, 0)
+        mock_qs.filter.assert_called_once()
+        extent = mock_qs.filter.call_args.kwargs["geom__intersects"]
+        self.assertEqual(extent.srid, 3857)

@@ -196,3 +196,48 @@ class MVTEtagAndCacheTestCase(SimpleTestCase):
         response = mvt_action(view, view.request, z="2", x="99", y="0")
         self.assertEqual(response.status_code, 400)
         model_cls.latest_updated_with_count.assert_not_called()
+
+    def test_view_cache_bypasses_cache_for_non_integer_coordinates(self):
+        raw_request = self.factory.get("/api/dummymodel/drf/dummymodels/mvt/bad/0/0")
+        model_cls = mock.MagicMock()
+        model_cls._meta.model_name = "dummymodel"
+        view = self._build_mock_view(model_cls, raw_request)
+
+        @view_cache_response_content()
+        def mvt_action(self, request, *args, **kwargs):
+            return Response(b"", status=400)
+
+        for bad_z in ("not-an-int", None):
+            response = mvt_action(view, view.request, z=bad_z, x="0", y="0")
+            self.assertEqual(response.status_code, 400)
+        model_cls.latest_updated_with_count.assert_not_called()
+
+    def test_mvt_etag_returns_none_for_missing_coordinates(self):
+        raw_request = self.factory.get("/api/dummymodel/drf/dummymodels/mvt/")
+        model_cls = mock.MagicMock()
+        view = self._build_mock_view(model_cls, raw_request)
+        raw_request.parser_context = {"view": view}
+
+        self.assertIsNone(mvt_etag(raw_request, z=None, x="0", y="0"))
+        self.assertIsNone(mvt_etag(raw_request, z="0", x=None, y="0"))
+        self.assertIsNone(mvt_etag(raw_request, z="0", x="0", y=None))
+        model_cls.latest_updated_with_count.assert_not_called()
+
+    def test_mvt_etag_returns_none_for_non_integer_coordinates(self):
+        raw_request = self.factory.get("/api/dummymodel/drf/dummymodels/mvt/abc/0/0")
+        model_cls = mock.MagicMock()
+        view = self._build_mock_view(model_cls, raw_request)
+        raw_request.parser_context = {"view": view}
+
+        self.assertIsNone(mvt_etag(raw_request, z="abc", x="0", y="0"))
+        model_cls.latest_updated_with_count.assert_not_called()
+
+    def test_mvt_etag_returns_none_when_filter_queryset_raises(self):
+        raw_request = self.factory.get("/api/dummymodel/drf/dummymodels/mvt/10/512/512")
+        model_cls = mock.MagicMock()
+        view = self._build_mock_view(model_cls, raw_request)
+        view.filter_queryset.side_effect = RuntimeError("filter error")
+        raw_request.parser_context = {"view": view}
+
+        self.assertIsNone(mvt_etag(raw_request, z="10", x="512", y="512"))
+        model_cls.latest_updated_with_count.assert_not_called()
