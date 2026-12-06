@@ -1,15 +1,16 @@
 import random
 
 from django.db.models import Case, CharField, Value, When
-from vectortiles import VectorLayer
 
+from mapentity.layers import MapEntityVectorLayer
 from test_project.test_app.models import DummyModel
 
 
-class DummyLayer(VectorLayer):
+class DummyLayer(MapEntityVectorLayer):
+    model = DummyModel
     id = "dummymodel"  # id for data layer in vector tile
     geom_field = "geom"  # geom field to consider in qs
-    tile_fields = ("id", "color")
+    tile_fields = ("color",)
 
     def get_queryset(self, *args, **kwargs):
         colors = ["red", "blue", "green", "yellow", "purple", "orange", "pink", "cyan"]

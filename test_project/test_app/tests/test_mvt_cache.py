@@ -86,11 +86,38 @@ class MVTCacheTest(TestCase):
 
         url2 = reverse("test_app:dummymodel-drf-mvt", kwargs={"z": 1, "x": 1, "y": 1})
         res2 = self.client.get(url2)
-        self.assertEqual(res2.status_code, 200)
+        self.assertEqual(res2.status_code, 204)
 
         # Tile (0,0,1) contains the point while tile (1,1,1) is empty; they must not share cache entries
         self.assertNotEqual(res1.content, res2.content)
+        self.assertEqual(res2.content, b"")
         self.assertNotEqual(res1.get("ETag"), res2.get("ETag"))
+
+    def test_mvt_empty_tile_is_cached(self):
+        """Empty tiles (HTTP 204) should be cached and avoid re-running tile generation."""
+        url = reverse("test_app:dummymodel-drf-mvt", kwargs={"z": 5, "x": 0, "y": 0})
+        res1 = self.client.get(url)
+        self.assertEqual(res1.status_code, 204)
+        self.assertEqual(res1.content, b"")
+
+        with mock.patch(
+            "test_project.test_app.layers.DummyLayer.get_tile"
+        ) as mocked_get_tile:
+            res2 = self.client.get(url)
+
+        self.assertEqual(res2.status_code, 204)
+        mocked_get_tile.assert_not_called()
+
+    def test_mvt_invalid_coordinates_return_400_without_db_query(self):
+        """Out-of-bounds (z, x, y) coordinates return HTTP 400 without querying the database."""
+        url = reverse("test_app:dummymodel-drf-mvt", kwargs={"z": 2, "x": 99, "y": 0})
+        with mock.patch.object(
+            DummyModel, "latest_updated_with_count"
+        ) as mocked_latest:
+            response = self.client.get(url)
+
+        self.assertEqual(response.status_code, 400)
+        mocked_latest.assert_not_called()
 
     def test_mvt_request_avoids_duplicate_latest_updated_query(self):
         """Ensure mvt_etag and view_cache_response_content only compute latest_updated_with_count once per request."""

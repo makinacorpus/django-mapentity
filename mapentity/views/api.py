@@ -5,6 +5,7 @@ from django.contrib.gis.db.models.functions import Transform
 from django.template import loader
 from django.utils.decorators import method_decorator
 from django.utils.translation import gettext_lazy as _
+from django.views.decorators.cache import cache_control
 from django.views.decorators.http import condition
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import renderers, viewsets
@@ -12,13 +13,13 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework_datatables.filters import DatatablesFilterBackend
 from rest_framework_datatables.renderers import DatatablesRenderer
-from vectortiles import VectorLayer
 from vectortiles.mixins import BaseTileJSONView, BaseVectorTileView
 from vectortiles.rest_framework.renderers import MVTRenderer
 
 from .. import serializers as mapentity_serializers
 from ..decorators import mvt_etag, view_cache_latest, view_cache_response_content
 from ..filters import MapEntityFilterSet
+from ..layers import MapEntityVectorLayer
 from ..pagination import MapentityDatatablePagination
 from ..renderers import GeoJSONRenderer
 from ..settings import API_SRID
@@ -38,20 +39,88 @@ class MapEntityViewSet(BaseTileJSONView, BaseVectorTileView, viewsets.ModelViewS
     pagination_class = MapentityDatatablePagination
     filter_backends = [DatatablesFilterBackend, DjangoFilterBackend]
     filterset_class = MapEntityFilterSet
-    vector_tiles_fields = ("name", "id")
+    vector_tiles_layer_class = MapEntityVectorLayer
+    vector_tiles_fields = ("name",)
+    vector_tiles_id_field = "id"
+    vector_tiles_geom_field = None
+    vector_tiles_filter_geom_field = None
+    vector_tiles_spatial_lookup = None
+    vector_tiles_clear_ordering = True
+    vector_tiles_simplify_tolerance = 2
+    vector_tiles_simplify_max_zoom = 12
+    vector_tiles_tile_extent = None
+    vector_tiles_tile_buffer = None
+    vector_tiles_clip_geom = None
+    vector_tiles_queryset_limit = None
+    vector_tiles_min_zoom = None
+    vector_tiles_max_zoom = None
+    vector_tiles_layer_fields = None
+    vector_tiles_description = ""
+
+    def get_vector_tiles_queryset(self):
+        """Override to customize the base queryset used for vector tile generation."""
+        return None
+
+    def get_vector_tiles_layer_kwargs(self):
+        kwargs = {
+            "model": self.model,
+            "id": f"{self.model.__name__.lower()}",
+            "geom_field": self.vector_tiles_geom_field or self.model.main_geom_field,
+            "tile_fields": self.vector_tiles_fields,
+            "id_field": self.vector_tiles_id_field,
+            "clear_ordering": self.vector_tiles_clear_ordering,
+            "simplify_tolerance": self.vector_tiles_simplify_tolerance,
+            "simplify_max_zoom": self.vector_tiles_simplify_max_zoom,
+        }
+        queryset = self.get_vector_tiles_queryset()
+        if queryset is not None:
+            kwargs["queryset"] = queryset
+        optional_attrs = {
+            "filter_geom_field": self.vector_tiles_filter_geom_field,
+            "spatial_lookup": self.vector_tiles_spatial_lookup,
+            "tile_extent": self.vector_tiles_tile_extent,
+            "tile_buffer": self.vector_tiles_tile_buffer,
+            "clip_geom": self.vector_tiles_clip_geom,
+            "queryset_limit": self.vector_tiles_queryset_limit,
+            "min_zoom": self.vector_tiles_min_zoom,
+            "max_zoom": self.vector_tiles_max_zoom,
+            "layer_fields": self.vector_tiles_layer_fields,
+            "description": self.vector_tiles_description or None,
+        }
+        for key, value in optional_attrs.items():
+            if value is not None:
+                kwargs[key] = value
+        return kwargs
 
     def get_layer_classes(self):
-        classes = []
+        if self.layer_classes:
+            return self.layer_classes
         if self.model is None:
-            return classes
+            return []
+        return [self.vector_tiles_layer_class]
 
-        class MapentityVectorLayer(VectorLayer):
-            model = self.model
-            id = f"{self.model.__name__.lower()}"  # id for data layer in vector tile
-            geom_field = self.model.main_geom_field  # geom field to consider in qs
-            tile_fields = self.vector_tiles_fields
+    def get_layers(self):
+        if self.layers:
+            return self.layers
+        layer_classes = self.get_layer_classes()
+        extra_kwargs = self.get_layer_class_kwargs()
+        default_kwargs = (
+            self.get_vector_tiles_layer_kwargs() if self.model is not None else {}
+        )
+        layers = []
+        for layer_class in layer_classes:
+            if layer_class is MapEntityVectorLayer:
+                layers.append(layer_class(**{**default_kwargs, **extra_kwargs}))
+            else:
+                layers.append(layer_class(**extra_kwargs))
+        return layers
 
-        return [MapentityVectorLayer]
+    def get_name(self):
+        if self.name:
+            return self.name
+        if self.model is not None:
+            return str(self.model._meta.verbose_name_plural)
+        return None
 
     def get_view_perm(self):
         """use by view_permission_required decorator"""
@@ -118,12 +187,12 @@ class MapEntityViewSet(BaseTileJSONView, BaseVectorTileView, viewsets.ModelViewS
         """List of all object primary keys according filters"""
         qs = self.get_queryset()
         qs = self.filter_queryset(qs)
-        return Response(
-            {
-                "pk_list": qs.values_list("pk", flat=True),
-                "count": self.get_filter_count_infos(qs),
-            }
-        )
+        data = {
+            "count": self.get_filter_count_infos(qs),
+        }
+        if request.GET.get("count_only") not in ("1", "true"):
+            data["pk_list"] = qs.values_list("pk", flat=True)
+        return Response(data)
 
     @view_cache_latest()
     @view_cache_response_content()
@@ -166,6 +235,7 @@ class MapEntityViewSet(BaseTileJSONView, BaseVectorTileView, viewsets.ModelViewS
         template = loader.get_template("mapentity/mapentity_popup_content.html")
         return Response(template.render(context))
 
+    @method_decorator(cache_control(max_age=0, must_revalidate=True))
     @method_decorator(condition(etag_func=mvt_etag))
     @action(
         detail=False,
@@ -176,9 +246,9 @@ class MapEntityViewSet(BaseTileJSONView, BaseVectorTileView, viewsets.ModelViewS
     )
     @view_cache_response_content()
     def mvt(self, request, *args, **kwargs):
-        x, y, z = int(kwargs.get("x")), int(kwargs.get("y")), int(kwargs.get("z"))
-        tile = self.get_layer_tiles(z, x, y)
-        return Response(tile)
+        z, x, y = int(kwargs.get("z")), int(kwargs.get("x")), int(kwargs.get("y"))
+        content, status = self.get_content_status(z, x, y)
+        return Response(content, status=status)
 
     @action(
         detail=False,

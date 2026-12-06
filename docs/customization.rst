@@ -56,6 +56,62 @@ can override CBV methods as usual::
         serializer_class = MuseumSerializer
 
 
+Vector Tiles (MVT)
+------------------
+
+``MapEntityViewSet`` serves Mapbox Vector Tiles (``mvt`` action) and TileJSON 3.0.0
+metadata (``tilejson`` action) powered by ``django-vectortiles >= 2.0.0``.
+
+By default, ``MapEntityViewSet`` uses :class:`mapentity.layers.MapEntityVectorLayer`:
+
+- Emits native MVT feature IDs via ``id_field = "id"`` (no ``promoteId`` needed in
+  MapLibre GL JS, and ``id`` is not duplicated in feature properties or TileJSON ``fields``).
+- Applies topology-preserving geometry simplification at low zoom levels
+  (``simplify_tolerance = 2`` in tile grid units for ``z < 12``), automatically skipped
+  for ``PointField`` / ``MultiPointField`` models.
+- Uses PostGIS fast GiST bounding-box filtering (``bboverlaps``) and strips inherited
+  ``Meta.ordering`` (``clear_ordering = True``) by default.
+- Validates ``(z, x, y)`` tile coordinates (HTTP ``400`` on out-of-bounds coordinates)
+  and returns HTTP ``204`` for empty tiles.
+
+You can customize vector tile generation directly on your ``MapEntityViewSet`` subclass::
+
+    class MuseumViewSet(MapEntityViewSet):
+        model = Museum
+        serializer_class = MuseumSerializer
+        vector_tiles_fields = ("name", "category")
+        vector_tiles_id_field = "id"
+        vector_tiles_min_zoom = 6
+        vector_tiles_max_zoom = 18
+        vector_tiles_simplify_tolerance = 2
+        vector_tiles_simplify_max_zoom = 12
+        # Disable simplification (e.g. for adjacent administrative polygons):
+        # vector_tiles_simplify_tolerance = None
+        # Keep GiST index usage when geom_field is a computed annotation:
+        # vector_tiles_geom_field = "centroid"
+        # vector_tiles_filter_geom_field = "geom"
+
+        def get_vector_tiles_queryset(self):
+            return self.model.objects.filter(published=True)
+
+For multi-layer tiles or fully custom layers, define ``layer_classes`` (or override
+``get_layer_classes()``) with subclasses of :class:`mapentity.layers.MapEntityVectorLayer`::
+
+    from mapentity.layers import MapEntityVectorLayer
+
+
+    class CustomMuseumLayer(MapEntityVectorLayer):
+        model = Museum
+        id = "museum"
+        tile_fields = ("name", "color")
+
+
+    class MuseumViewSet(MapEntityViewSet):
+        model = Museum
+        serializer_class = MuseumSerializer
+        layer_classes = [CustomMuseumLayer]
+
+
 
 Filters
 -------

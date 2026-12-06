@@ -135,7 +135,7 @@ class MaplibreMapListSync {
         let filter = false;
 
         for (const [key, value] of formData.entries()) {
-            if (key !== 'bbox' && value !== '') {
+            if (key !== 'bbox' && value !== '' && value !== 'unknown') {
                 filter = true;
             }
         }
@@ -149,13 +149,24 @@ class MaplibreMapListSync {
         const url = `${form.getAttribute('action')}?${new URLSearchParams(formData).toString()}`;
         this.dt.ajax.url(url).load();
 
+        // In MVT mode without active attribute filters, clear any previous PK filter
+        // immediately so newly panned/zoomed tiles are never hidden by stale PK lists.
+        const skipPkFilter = Boolean(this.layer?._isMVT && !filter);
+        if (skipPkFilter && typeof this.layer.resetPkFilter === 'function') {
+            this.layer.resetPkFilter();
+        }
+
         if (this._abortController) {
             this._abortController.abort();
         }
         this._abortController = new AbortController();
 
         try {
-            const filterInfosUrl = `${form.getAttribute('action').replace('.datatables', '/filter_infos.json')}?${new URLSearchParams(formData)}`;
+            const params = new URLSearchParams(formData);
+            if (skipPkFilter) {
+                params.set('count_only', '1');
+            }
+            const filterInfosUrl = `${form.getAttribute('action').replace('.datatables', '/filter_infos.json')}?${params}`;
             const response = await fetch(filterInfosUrl, { signal: this._abortController.signal });
             if (!response.ok) {
                 throw new Error('Network response was not ok');
@@ -167,7 +178,9 @@ class MaplibreMapListSync {
                 countEl.textContent = data.count;
             }
 
-            this.layer.updateFromPks(data.pk_list);
+            if (!skipPkFilter) {
+                this.layer.updateFromPks(data.pk_list);
+            }
 
         } catch (error) {
             if (error.name !== 'AbortError') {
