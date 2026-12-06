@@ -1,7 +1,7 @@
 CHANGELOG
 =========
 
-9.3.0+dev      (XXXX-XX-XX)
+9.3.1          (2026-12-06)
 ---------------------------
 
 **UI / UX**
@@ -10,6 +10,10 @@ CHANGELOG
 - Form view coherence according to list and detail views
 - Revert "Add" button in sidebar
 - Switch to embedded paperclip bootstrap4 theme for attachments
+
+**Performances**
+
+- Update to django-vectortiles 2.0.0 to improve performances and reduce memory usage
 
 
 9.3.0          (2026-12-02)
