@@ -106,3 +106,19 @@ class FilterInfosResponseTestCase(TestCase):
         self.assertIn("pk_list", data)
         self.assertIn("count", data)
         self.assertNotIn("attributes", data)
+
+    def test_filter_infos_count_only_omits_pk_list(self):
+        """filter_infos?count_only=1 returns count without pk_list"""
+        from django.contrib.auth.models import User
+
+        user = User.objects.create_superuser("testadmin", "test@test.com", "testadmin")
+        self.client.force_login(user)
+        DummyModelFactory.create()
+
+        response = self.client.get(
+            "/api/dummymodel/drf/dummymodels/filter_infos.json?count_only=1"
+        )
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertEqual(data["count"], 1)
+        self.assertNotIn("pk_list", data)

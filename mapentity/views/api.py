@@ -5,6 +5,7 @@ from django.contrib.gis.db.models.functions import Transform
 from django.template import loader
 from django.utils.decorators import method_decorator
 from django.utils.translation import gettext_lazy as _
+from django.views.decorators.cache import cache_control
 from django.views.decorators.http import condition
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import renderers, viewsets
@@ -186,12 +187,12 @@ class MapEntityViewSet(BaseTileJSONView, BaseVectorTileView, viewsets.ModelViewS
         """List of all object primary keys according filters"""
         qs = self.get_queryset()
         qs = self.filter_queryset(qs)
-        return Response(
-            {
-                "pk_list": qs.values_list("pk", flat=True),
-                "count": self.get_filter_count_infos(qs),
-            }
-        )
+        data = {
+            "count": self.get_filter_count_infos(qs),
+        }
+        if request.GET.get("count_only") not in ("1", "true"):
+            data["pk_list"] = qs.values_list("pk", flat=True)
+        return Response(data)
 
     @view_cache_latest()
     @view_cache_response_content()
@@ -234,6 +235,7 @@ class MapEntityViewSet(BaseTileJSONView, BaseVectorTileView, viewsets.ModelViewS
         template = loader.get_template("mapentity/mapentity_popup_content.html")
         return Response(template.render(context))
 
+    @method_decorator(cache_control(max_age=0, must_revalidate=True))
     @method_decorator(condition(etag_func=mvt_etag))
     @action(
         detail=False,

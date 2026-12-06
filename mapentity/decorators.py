@@ -99,6 +99,40 @@ def view_cache_latest():
     return decorator
 
 
+def _get_mvt_latest_updated_with_count(model_cls, z, x, y, raw_request=None):
+    cache_key = (model_cls, z, x, y)
+    if raw_request is not None:
+        mvt_cache = getattr(raw_request, "_mvt_latest_cache", None)
+        if mvt_cache is not None and cache_key in mvt_cache:
+            return mvt_cache[cache_key]
+
+    ttl = app_settings.get("MVT_ETAG_CACHE_TIMEOUT") or 0
+    meta_cache = None
+    meta_key = None
+    if ttl > 0:
+        meta_cache = caches["default"]
+        meta_key = (
+            f"mapentity_mvt_meta:{model_cls._meta.app_label}"
+            f"_{model_cls._meta.model_name}:{z}:{x}:{y}"
+        )
+        cached = meta_cache.get(meta_key)
+        if cached is not None:
+            if raw_request is not None:
+                if not hasattr(raw_request, "_mvt_latest_cache"):
+                    raw_request._mvt_latest_cache = {}
+                raw_request._mvt_latest_cache[cache_key] = cached
+            return cached
+
+    result = model_cls.latest_updated_with_count(z=z, x=x, y=y)
+    if meta_cache is not None and meta_key is not None:
+        meta_cache.set(meta_key, result, timeout=ttl)
+    if raw_request is not None:
+        if not hasattr(raw_request, "_mvt_latest_cache"):
+            raw_request._mvt_latest_cache = {}
+        raw_request._mvt_latest_cache[cache_key] = result
+    return result
+
+
 def view_cache_response_content():
     def decorator(view_func):
         @wraps(view_func)
@@ -138,10 +172,10 @@ def view_cache_response_content():
                 language = self.request.LANGUAGE_CODE
                 z, x, y = kwargs.get("z"), kwargs.get("x"), kwargs.get("y")
                 raw_request = getattr(self.request, "_request", self.request)
-                mvt_cache = getattr(raw_request, "_mvt_latest_cache", None)
-                cache_key = (view_model, z, x, y) if is_mvt else None
-                if mvt_cache is not None and cache_key in mvt_cache:
-                    latest_saved, count = mvt_cache[cache_key]
+                if is_mvt:
+                    latest_saved, count = _get_mvt_latest_updated_with_count(
+                        view_model, z, x, y, raw_request=raw_request
+                    )
                 else:
                     latest_saved, count = view_model.latest_updated_with_count(
                         z=z, x=x, y=y
@@ -257,10 +291,9 @@ def mvt_etag(request, *args, **kwargs):
         qs = view.filter_queryset(view.get_queryset())
     except Exception:
         return None
-    max_updated, count = qs.model.latest_updated_with_count(z=z, x=x, y=y)
     raw_request = getattr(request, "_request", request)
-    if not hasattr(raw_request, "_mvt_latest_cache"):
-        raw_request._mvt_latest_cache = {}
-    raw_request._mvt_latest_cache[(qs.model, z, x, y)] = (max_updated, count)
+    max_updated, count = _get_mvt_latest_updated_with_count(
+        qs.model, z, x, y, raw_request=raw_request
+    )
     raw = f"{max_updated.timestamp() if max_updated else '0'}:{count}"
     return hashlib.md5(raw.encode()).hexdigest()

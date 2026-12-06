@@ -23,6 +23,7 @@ class MaplibreObjectsLayer {
         this._currentHighlightedPk = null;
         this._listenedLayers = new Set();
         this._canvasMouseLeaveSetup = false;
+        this._hasPkFilter = false;
 
         // Get layer manager
         this.layerManager = MaplibreLayerManager.getInstance();
@@ -701,13 +702,15 @@ class MaplibreObjectsLayer {
 
                 // Exclusion clause detection
                 // 1. Old format !in
-                // 2. Native ['id'] match
-                // 3. Old format simple match
-                // 4. String-coerced match with to-string
+                // 2. Exclusion match (maps matched IDs to false, otherwise true)
+                const isMatchExclude = Array.isArray(last) &&
+                                       last[0] === 'match' &&
+                                       last[3] === false &&
+                                       last[4] === true &&
+                                       Array.isArray(last[1]) &&
+                                       (last[1][0] === 'id' || last[1][1] === 'id' || last[1][0] === 'to-string');
                 const isExcludeFilter = (Array.isArray(last) && last[0] === '!in' && Array.isArray(last[1]) && last[1][1] === 'id') ||
-                                        (Array.isArray(last) && last[0] === 'match' && Array.isArray(last[1]) && last[1][0] === 'id') ||
-                                        (Array.isArray(last) && last[0] === 'match' && Array.isArray(last[1]) && last[1][1] === 'id') ||
-                                        (Array.isArray(last) && last[0] === 'match' && Array.isArray(last[1]) && last[1][0] === 'to-string');
+                                        isMatchExclude;
 
                 if (isExcludeFilter) {
                     // We are just removing the last element that matches our exclusion filter
@@ -1422,12 +1425,28 @@ class MaplibreObjectsLayer {
     }
 
     /**
+     * Resets any active PK filter on MVT layers back to their base geometric filters (plus exclusions).
+     */
+    resetPkFilter() {
+        if (!this._isMVT || !this._hasPkFilter) {
+            return;
+        }
+        const layersBySource = Object.values(this._current_objects).flat();
+        for (const layerId of layersBySource) {
+            if (!this._map.getLayer(layerId)) continue;
+            const baseGeomFilter = this._mvtBaseFilters && this._mvtBaseFilters[layerId];
+            this._map.setFilter(layerId, this._buildFilter(baseGeomFilter || null));
+        }
+        this._hasPkFilter = false;
+    }
+
+    /**
      * Updates displayed objects
-     * @param primaryKeys {Array<string|number>} - Primary keys to display
+     * @param primaryKeys {Array<string|number>|null} - Primary keys to display, or null to clear filter in MVT mode
      */
     updateFromPks(primaryKeys) {
-        if (this._currentHighlightedPk != null) {
-            const strPks = (primaryKeys || []).map(String);
+        if (this._currentHighlightedPk != null && primaryKeys != null) {
+            const strPks = primaryKeys.map(String);
             if (!strPks.includes(String(this._currentHighlightedPk))) {
                 this.highlight(this._currentHighlightedPk, false);
             }
@@ -1435,13 +1454,26 @@ class MaplibreObjectsLayer {
 
         // MVT Mode: use native feature ID filters on layers
         if (this._isMVT) {
+            if (primaryKeys == null) {
+                this.resetPkFilter();
+                return;
+            }
             const layersBySource = Object.values(this._current_objects).flat();
-            const normalizedPks = primaryKeys
-                .map(pk => this._normalizeFeatureId(pk))
-                .filter(pk => pk != null);
-            const pkFilter = normalizedPks.length > 0
-                ? ['in', ['id'], ['literal', normalizedPks]]
-                : ['==', ['id'], -1];
+            const normalizedPks = [...new Set(
+                primaryKeys
+                    .map(pk => this._normalizeFeatureId(pk))
+                    .filter(pk => pk != null)
+            )];
+            let pkFilter;
+            if (normalizedPks.length === 0) {
+                pkFilter = ['==', ['id'], -1];
+            } else if (normalizedPks.every(pk => Number.isInteger(pk))) {
+                // O(1) hash-table lookup in MapLibre instead of O(N) Array.indexOf with 'in'
+                pkFilter = ['match', ['id'], normalizedPks, true, false];
+            } else {
+                const pkStrings = [...new Set(normalizedPks.map(pk => String(pk)))];
+                pkFilter = ['match', ['to-string', ['id']], pkStrings, true, false];
+            }
 
             for (const layerId of layersBySource) {
                 if (!this._map.getLayer(layerId)) continue;
@@ -1452,6 +1484,7 @@ class MaplibreObjectsLayer {
                     : pkFilter;
                 this._map.setFilter(layerId, this._buildFilter(newFilter));
             }
+            this._hasPkFilter = true;
             return;
         }
 

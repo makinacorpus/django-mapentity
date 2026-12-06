@@ -241,3 +241,29 @@ class MVTEtagAndCacheTestCase(SimpleTestCase):
 
         self.assertIsNone(mvt_etag(raw_request, z="10", x="512", y="512"))
         model_cls.latest_updated_with_count.assert_not_called()
+
+    def test_mvt_etag_uses_default_cache_when_timeout_configured(self):
+        caches["default"].clear()
+        model_cls = mock.MagicMock()
+        model_cls._meta.app_label = "test_app"
+        model_cls._meta.model_name = "dummymodel"
+        updated_at = datetime(2026, 1, 1, 12, 0, 0, tzinfo=timezone.utc)
+        model_cls.latest_updated_with_count.return_value = (updated_at, 5)
+
+        req1 = self.factory.get("/api/dummymodel/drf/dummymodels/mvt/10/512/512")
+        view1 = self._build_mock_view(model_cls, req1)
+        req1.parser_context = {"view": view1}
+
+        req2 = self.factory.get("/api/dummymodel/drf/dummymodels/mvt/10/512/512")
+        view2 = self._build_mock_view(model_cls, req2)
+        req2.parser_context = {"view": view2}
+
+        with mock.patch.dict(mapentity_settings, {"MVT_ETAG_CACHE_TIMEOUT": 10}):
+            etag1 = mvt_etag(req1, z="10", x="512", y="512")
+            etag2 = mvt_etag(req2, z="10", x="512", y="512")
+
+        self.assertIsNotNone(etag1)
+        self.assertEqual(etag1, etag2)
+        model_cls.latest_updated_with_count.assert_called_once_with(
+            z="10", x="512", y="512"
+        )
